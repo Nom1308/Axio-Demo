@@ -159,7 +159,7 @@
   // Un clic fuera del menú o de «Mis cambios» los cierra.
   ventana.addEventListener("mousedown", (ev) => {
     for (const e of ventana.querySelectorAll(".visor-menu, .visor-panel-cambios")) {
-      if (!e.contains(ev.target) && !ev.target.closest(".visor-cambios-boton")) e.remove();
+      if (!e.contains(ev.target) && !ev.target.closest(".visor-cambios-boton, .visor-resumen")) e.remove();
     }
   }, true);
 
@@ -295,7 +295,8 @@
   async function cargarHoja() {
     const v = visor;
     ventana.replaceChildren(cabeceraVisor(v), barraVisor(v), nodo("div", { class: "visor-cuerpo" },
-      nodo("p", { class: "visor-nota", text: "⏳ Cargando " + (v.hoja ? v.hoja.title : v.archivo.name) + "…" })), pestanas(v));
+      nodo("p", { class: "visor-nota", text: "⏳ Cargando " + (v.hoja ? v.hoja.title : v.archivo.name) + "…" })),
+      nodo("div", { class: "visor-pie" }, pestanas(v), botonResumen(v)));
     let libro, filas, cols;
     if (v.excel) {
       const r = await google().leerExcel(v.id, v.hoja ? v.hoja.title : "", MAX_FILAS, MAX_COLUMNAS);
@@ -592,6 +593,170 @@
     const formula = ventana.querySelector(".visor-formula");
     if (formula) { formula.textContent = textoEditable(td._celda); formula.title = formula.textContent; }
     if (desplazar) td.scrollIntoView({ block: "nearest", inline: "nearest" });
+    actualizarResumen(v, r);
+  }
+
+  // ------------------------------------------------------------------ suma de la selección
+  // Como en Google Sheets: con varias celdas seleccionadas, abajo a la derecha sale
+  // «Suma: …»; al hacer clic se ven también promedio, mínimo, máximo y los recuentos, y se
+  // elige cuál dejar a la vista (se recuerda). Clic en un valor de la lista: lo copia.
+  const CALCULOS = [
+    ["suma", "Suma"], ["promedio", "Promedio"], ["min", "Mínimo"], ["max", "Máximo"],
+    ["recuento", "Recuento"], ["numeros", "Recuento numérico"],
+  ];
+  let calculoVisible = "suma";
+  try { if (CALCULOS.some(([k]) => k === localStorage.getItem("axio-visor-calculo"))) calculoVisible = localStorage.getItem("axio-visor-calculo"); } catch (_) { /* sin almacenamiento */ }
+
+  // «$ 6.058.016,42» -> 6058016.42; «12,5 %» -> 0.125. Para celdas recién escritas desde el
+  // visor, que no traen el valor numérico de Google.
+  function numeroDeTexto(t) {
+    let s = String(t || "").trim();
+    if (!s) return null;
+    const negativo = /^\(.*\)$/.test(s) || /^-|^\$\s*-/.test(s);
+    const porcentaje = /%\s*$/.test(s);
+    s = s.replace(/[$%\s()\u00a0-]/g, "");
+    if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
+    if (s.includes(",") && s.includes(".")) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+    else if (s.includes(",")) s = s.replace(/,/g, (m, k) => (k === s.lastIndexOf(",") ? "." : ""));
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    let n = Number(s);
+    if (!Number.isFinite(n)) return null;
+    if (porcentaje) n /= 100;
+    return negativo ? -n : n;
+  }
+  // Cuántos decimales muestra la celda: «$ 6.058.016,42» -> 2, «$ 5.000» -> 0.
+  function decimalesDeTexto(t) {
+    const s = String(t).replace(/[^\d.,]/g, "");
+    const coma = s.lastIndexOf(","), punto = s.lastIndexOf(".");
+    let sep = Math.max(coma, punto);
+    if (sep < 0) return 0;
+    // Un solo tipo de signo: el punto seguido de grupos de 3 cifras es de miles.
+    if (coma < 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) return 0;
+    return Math.min(4, s.length - sep - 1);
+  }
+  function numeroDeCelda(celda) {
+    if (!celda) return null;
+    if (celda._editada) return numeroDeTexto(celda.formattedValue);
+    const ev = celda.effectiveValue;
+    return ev && typeof ev.numberValue === "number" ? ev.numberValue : null;
+  }
+
+  function calcularResumen(v, r) {
+    const vistas = new Set();
+    const numeros = [];
+    let recuento = 0, conPesos = 0, conPorcentaje = 0, decimales = 0;
+    for (let a = r.i0; a <= r.i1; a++) {
+      for (let b = r.j0; b <= r.j1; b++) {
+        const td = v.mapa.get(a + ":" + b);
+        if (!td || vistas.has(td)) continue;   // una combinada cuenta una vez
+        vistas.add(td);
+        const texto = (td._celda && td._celda.formattedValue) || "";
+        if (texto !== "") recuento++;
+        const n = numeroDeCelda(td._celda);
+        if (n === null) continue;
+        numeros.push(n);
+        if (/\$/.test(texto)) conPesos++;
+        if (/%/.test(texto)) conPorcentaje++;
+        decimales = Math.max(decimales, decimalesDeTexto(texto));
+      }
+    }
+    const suma = numeros.reduce((s, n) => s + n, 0);
+    const formato = { pesos: numeros.length && conPesos * 2 >= numeros.length, porcentaje: numeros.length && conPorcentaje * 2 >= numeros.length, decimales };
+    return {
+      celdas: vistas.size, formato,
+      valores: {
+        suma: numeros.length ? suma : null,
+        promedio: numeros.length ? suma / numeros.length : null,
+        min: numeros.length ? Math.min(...numeros) : null,
+        max: numeros.length ? Math.max(...numeros) : null,
+        recuento, numeros: numeros.length,
+      },
+    };
+  }
+
+  function mostrarValor(valor, clave, formato) {
+    if (valor === null) return "—";
+    if (clave === "recuento" || clave === "numeros") return valor.toLocaleString("es-CO");
+    let n = formato.porcentaje ? valor * 100 : valor;
+    let dec = formato.porcentaje ? Math.max(0, formato.decimales) : formato.decimales;
+    if (clave === "promedio" && !formato.pesos && !formato.porcentaje) dec = Math.max(dec, 2);
+    let texto;
+    try { texto = n.toLocaleString("es-CO", { minimumFractionDigits: dec, maximumFractionDigits: Math.max(dec, clave === "promedio" ? 2 : dec), useGrouping: "always" }); }
+    catch (_) { texto = n.toLocaleString("es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+    return (formato.pesos ? (n < 0 ? "-$ " + texto.replace("-", "") : "$ " + texto) : texto) + (formato.porcentaje ? " %" : "");
+  }
+
+  function botonResumen(v) {
+    return nodo("button", { class: "visor-resumen", type: "button", hidden: true, "aria-haspopup": "menu",
+      title: "Cálculos de las celdas seleccionadas: clic para ver suma, promedio, mínimo, máximo y recuento",
+      onclick: (ev) => alternarMenuResumen(v, ev.currentTarget) });
+  }
+
+  function actualizarResumen(v, r) {
+    const boton = ventana.querySelector(".visor-resumen");
+    if (!boton) return;
+    const res = calcularResumen(v, r);
+    v.resumen = res;
+    // Una sola celda: nada que sumar, como en Sheets.
+    if (res.celdas < 2 || !res.valores.recuento) { boton.hidden = true; const m = ventana.querySelector(".visor-menu-resumen"); if (m) m.remove(); return; }
+    // Sin números en la selección, Sheets muestra el recuento.
+    const clave = res.valores.numeros ? calculoVisible : "recuento";
+    const nombre = CALCULOS.find(([k]) => k === clave)[1];
+    boton.hidden = false;
+    boton.replaceChildren(nodo("span", { class: "vr-nombre", text: nombre + ": " }), nodo("strong", { text: mostrarValor(res.valores[clave], clave, res.formato) }), nodo("span", { class: "vr-flecha", "aria-hidden": "true", text: " ▾" }));
+    const menu = ventana.querySelector(".visor-menu-resumen");
+    if (menu) llenarMenuResumen(v, menu);
+  }
+
+  function llenarMenuResumen(v, menu) {
+    const res = v.resumen;
+    menu.replaceChildren(nodo("div", { class: "vr-titulo", text: `${res.celdas} celdas seleccionadas · clic en un valor para copiarlo` }));
+    for (const [clave, nombre] of CALCULOS) {
+      const valor = mostrarValor(res.valores[clave], clave, res.formato);
+      const vacio = res.valores[clave] === null;
+      menu.append(nodo("div", { class: "vr-fila" + (clave === calculoVisible ? " elegida" : "") },
+        nodo("button", { type: "button", class: "vm-item vr-elegir", role: "menuitemradio", "aria-checked": String(clave === calculoVisible),
+          title: "Dejar este cálculo a la vista abajo", onclick: () => {
+            calculoVisible = clave;
+            try { localStorage.setItem("axio-visor-calculo", clave); } catch (_) { /* sin almacenamiento */ }
+            menu.remove(); actualizarResumen(v, rangoSeleccionado(v)); enfocarCuerpo();
+          } },
+          nodo("span", { class: "vr-marca", "aria-hidden": "true", text: clave === calculoVisible ? "✓" : "" }), nodo("span", { text: nombre })),
+        nodo("button", { type: "button", class: "vr-valor", disabled: vacio, title: vacio ? null : "Copiar " + valor,
+          text: valor, onclick: () => {
+            // Se copia como se ve en la hoja (con $ y separadores), listo para pegar.
+            copiarTexto(valor, `📋 ${nombre} copiado: ${valor}`);
+            menu.remove(); enfocarCuerpo();
+          } })));
+    }
+  }
+
+  function alternarMenuResumen(v, boton) {
+    const abierto = ventana.querySelector(".visor-menu-resumen");
+    if (abierto) { abierto.remove(); boton.setAttribute("aria-expanded", "false"); enfocarCuerpo(); return; }
+    cerrarFlotantes();
+    const menu = nodo("div", { class: "visor-menu visor-menu-resumen", role: "menu", "aria-label": "Cálculos de la selección" });
+    llenarMenuResumen(v, menu);
+    menu.addEventListener("keydown", (e) => {
+      const items = [...menu.querySelectorAll("button:not([disabled])")];
+      const k = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        items[(k + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+      } else if (e.key === "Escape" || e.key === "Tab") {
+        e.preventDefault(); e.stopPropagation();
+        menu.remove(); enfocarCuerpo();
+      }
+    });
+    ventana.append(menu);
+    boton.setAttribute("aria-expanded", "true");
+    const caja = ventana.getBoundingClientRect(), b = boton.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(caja.width - m.width - 8, b.right - caja.left - m.width)) + "px";
+    menu.style.bottom = (caja.bottom - b.top + 6) + "px";   // pegado encima del botón
+    menu.style.maxHeight = Math.max(120, b.top - caja.top - 14) + "px";
+    menu.style.overflowY = "auto";
+    const elegida = menu.querySelector(".elegida .vr-elegir") || menu.querySelector("button");
+    if (elegida) elegida.focus();
   }
 
   // Mueve la selección; si cae dentro de la misma celda combinada, sigue hasta salir de ella.
@@ -970,6 +1135,7 @@
       vistos.push(visto);
       if (k.td) {
         k.td._celda.formattedValue = visto;
+        k.td._celda._editada = true;   // su valor numérico ahora sale del texto (suma de la selección)
         k.td._celda.userEnteredValue = k.texto.startsWith("=") ? { formulaValue: k.texto } : { stringValue: k.texto };
         escribirContenido(k.td, k.td._celda);
         k.td.classList.remove("celda-guardando");

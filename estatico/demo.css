@@ -161,8 +161,30 @@
 .visor-zoom .visor-zoom-valor { min-width: 54px; font-weight: 500; font-size: 12px; border-inline: 1px solid #eceef1; }
 
 /* Pestañas abajo, como en Google Sheets */
-.visor-pestanas { display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; background: #f8f9fa; border-top: 1px solid #dadce0; flex: none; }
-.visor-pestanas.vacio { display: none; }
+/* Pie: pestañas a la izquierda y, a la derecha, la suma de la selección (como en Sheets). */
+.visor-pie { display: flex; align-items: stretch; background: #f8f9fa; border-top: 1px solid #dadce0; flex: none; min-height: 34px; }
+.visor-pestanas { display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; flex: 1; min-width: 0; }
+.visor-pestanas.vacio { visibility: hidden; }
+.visor-resumen {
+  flex: none; align-self: center; margin: 3px 10px 3px 6px; padding: 5px 12px; border: 1px solid #dadce0; border-radius: 8px;
+  background: #fff; color: #3c4043; font: 13px var(--fuente); white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s;
+}
+.visor-resumen:hover, .visor-resumen[aria-expanded="true"] { background: #e8f0fe; border-color: #aecbfa; }
+.visor-resumen strong { color: #202124; font-variant-numeric: tabular-nums; }
+.visor-resumen .vr-flecha { color: #5f6368; font-size: 11px; }
+.visor-resumen[hidden] { display: none; }
+.visor-menu-resumen { min-width: 300px; }
+.visor-menu-resumen .vr-titulo { padding: 4px 16px 8px; font-size: 12px; color: #5f6368; border-bottom: 1px solid #e8eaed; margin-bottom: 4px; }
+.visor-menu-resumen .vr-fila { display: flex; align-items: center; }
+.visor-menu.visor-menu-resumen .vr-elegir { flex: 1; justify-content: flex-start; gap: 8px; padding-right: 8px; }
+.visor-menu-resumen .vr-marca { width: 14px; color: #0b57d0; font-weight: 700; }
+.visor-menu-resumen .elegida .vr-elegir { font-weight: 700; }
+.visor-menu-resumen .vr-valor {
+  margin-right: 8px; padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: #202124;
+  font: 600 13px var(--fuente); font-variant-numeric: tabular-nums; cursor: copy; white-space: nowrap;
+}
+.visor-menu-resumen .vr-valor:hover, .visor-menu-resumen .vr-valor:focus-visible { background: #e8f0fe; color: #0b57d0; outline: none; }
+.visor-menu-resumen .vr-valor:disabled { color: #9aa0a6; cursor: default; background: none; }
 .visor-pestana {
   padding: 8px 16px; font: 500 13px var(--fuente); border: 0; border-radius: 0 0 8px 8px; background: none; color: #5f6368;
   cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
