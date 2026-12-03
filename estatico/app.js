@@ -1607,7 +1607,7 @@
   // Cuando sistemas de Corpentunida ponga la sesión en SameSite=None (y limite con
   // frame-ancestors quién puede mostrarla), basta cambiar INTERACCION_DENTRO a true: se abre
   // en una ventana dentro de Axio, como las hojas de Google, que se reutiliza y no se recarga.
-  const URL_INTERACCION = "https://app.corpentunida.org.co/";
+  const URL_INTERACCION = "https://app.corpentunida.org.co/interactions/create";   // directo a crear la interacción
   const INTERACCION_DENTRO = false;
   let ventanaInteraccion = null;
 
