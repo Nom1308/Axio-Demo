@@ -1430,19 +1430,16 @@
       el("div", { class: "asociado-nombre" },
         el("strong", { text: a.nombre || "Asociado" }),
         el("div", { class: "asociado-chips" }, ...datosClave.map(([icono, texto]) => el("span", { class: "chip-dato" }, el("span", { class: "chip-icono", "aria-hidden": "true", text: icono }), texto)))),
+      // A la vista, lo que se hace con cada persona: la interacción, WhatsApp y llamar. Lo
+      // demás (copiar cédula, imprimir, fijar, enlace) va en «⋯», que muestra si está fijada.
       el("div", { class: "asociado-acciones" },
-        el("button", { class: "boton boton-chico", type: "button", text: "📋 Copiar cédula",
-          onclick: (ev) => copiar(a.cedula_limpia, "Cédula copiada, lista para pegar en Siasoft.", ev.currentTarget) }),
-        el("button", { class: "boton boton-chico boton-llamar", type: "button", text: "📞 Modo llamada",
-          title: "Nombre, celular y mora a la vista mientras llamas, y el resultado en un toque (tecla L)", onclick: () => abrirLlamada(a) }),
+        el("button", { class: "boton boton-principal boton-chico boton-interaccion", type: "button", text: "▶ Iniciar interacción",
+          title: "Abre la app de interacciones de Corpentunida al lado, con la cédula ya copiada para pegarla (tecla I)",
+          onclick: () => abrirInteraccion(a) }),
         a.whatsapp ? whatsappConPlantillas(a, todos) : null,
-        el("button", { class: "boton boton-chico", type: "button", text: "🖨️ Imprimir ficha",
-          title: "Imprime solo esta ficha. En la ventana de impresión se puede elegir «Guardar como PDF».",
-          onclick: imprimirFicha }),
-        botonFijar(a),
-        el("button", { class: "boton boton-chico", type: "button", text: "🔗 Enlace",
-          title: "Copia un enlace directo a esta ficha para mandárselo a un compañero. Quien lo abra entra con su propia cuenta.",
-          onclick: (ev) => copiar(enlacePersona(a.cedula_limpia), "Enlace copiado: quien lo abra entra con su cuenta y llega a esta ficha.", ev.currentTarget) })));
+        el("button", { class: "boton boton-chico boton-llamar", type: "button", text: "📞 Llamar",
+          title: "Modo llamada: nombre, celular y mora a la vista mientras llamas, y el resultado en un toque (tecla L)", onclick: () => abrirLlamada(a) }),
+        botonMasAcciones(a)));
 
     const creditos = el("div", { class: "asociado-creditos" },
       ...todos.map((x) => pintarCredito(x.linea, x.e, true)));
@@ -1562,6 +1559,108 @@
         el("span", { class: clase || null, text: texto })]).filter(Boolean));
     nodo.textoPlano = partes.map(([, t]) => t).join(", ");
     return nodo;
+  }
+
+  // ------------------------------------------------------------------ «⋯» de la ficha
+  function botonMasAcciones(a) {
+    const boton = el("button", { class: "boton boton-chico boton-mas-acciones boton-fijar", type: "button", "aria-haspopup": "menu",
+      "aria-label": "Más acciones", title: "Más: copiar cédula, imprimir ficha, fijar, enlace", text: "⋯",
+      onclick: (ev) => { ev.stopPropagation(); abrirMasAcciones(boton, a); } });
+    // Se llama igual que el botón de fijar de antes: repintarAgenda la marca al fijar o quitar.
+    boton.repintar = () => boton.classList.toggle("fijada", estaFijado(a.cedula_limpia));
+    boton.repintar();
+    return boton;
+  }
+
+  function abrirMasAcciones(boton, a) {
+    document.querySelectorAll(".menu-acciones").forEach((m) => m.remove());
+    const fijada = estaFijado(a.cedula_limpia);
+    const item = (icono, texto, atajo, hacer) => el("button", { class: "menu-acciones-item", type: "button", role: "menuitem",
+      onclick: () => { menu.hidePopover(); hacer(); } },
+      el("span", { class: "ma-icono", "aria-hidden": "true", text: icono }), el("span", { text: texto }), atajo ? el("kbd", { text: atajo }) : null);
+    const menu = el("div", { class: "menu-whatsapp menu-acciones", popover: "auto", role: "menu", "aria-label": "Más acciones" },
+      item("📋", "Copiar cédula", "", () => copiar(a.cedula_limpia, "Cédula copiada, lista para pegar en Siasoft.")),
+      item("🖨️", "Imprimir ficha", "", imprimirFicha),
+      item(fijada ? "★" : "☆", fijada ? "Quitar de fijados" : "Fijar (tenerla a mano)", "F", () => alternarFijado(a.cedula_limpia, a.nombre)),
+      item("🔗", "Copiar enlace a la ficha", "", () => copiar(enlacePersona(a.cedula_limpia), "Enlace copiado: quien lo abra entra con su cuenta y llega a esta ficha.")));
+    (boton.closest("dialog") || document.body).append(menu);
+    menu.addEventListener("toggle", (e) => { if (e.newState === "closed") menu.remove(); });
+    menu.addEventListener("keydown", (e) => {
+      const items = [...menu.querySelectorAll(".menu-acciones-item")];
+      const k = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(k + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus(); }
+    });
+    menu.showPopover();
+    const r = boton.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - m.width - 8, r.right - m.width)) + "px";
+    menu.style.top = (r.bottom + 6 + m.height > window.innerHeight - 8 ? Math.max(8, r.top - 6 - m.height) : r.bottom + 6) + "px";
+    menu.querySelector(".menu-acciones-item").focus();
+  }
+
+  // ------------------------------------------------------------------ interacción en la app de Corpentunida
+  // La app donde Cartera registra sus interacciones. Al abrirla se copia la cédula de la
+  // persona, para pegarla en la app.
+  //
+  // HOY se abre en una ventana propia, acomodada a la derecha de la pantalla: su servidor
+  // marca la sesión con SameSite=Lax y el navegador la bloquea si la app va dentro de otra
+  // página (probado en Chrome: «SchemefulSameSiteLax»), así que no se podría iniciar sesión.
+  // Cuando sistemas de Corpentunida ponga la sesión en SameSite=None (y limite con
+  // frame-ancestors quién puede mostrarla), basta cambiar INTERACCION_DENTRO a true: se abre
+  // en una ventana dentro de Axio, como las hojas de Google, que se reutiliza y no se recarga.
+  const URL_INTERACCION = "https://app.corpentunida.org.co/";
+  const INTERACCION_DENTRO = false;
+  let ventanaInteraccion = null;
+
+  function abrirInteraccionAparte() {
+    const ancho = Math.round(Math.min(screen.availWidth * 0.5, 1100)), alto = screen.availHeight;
+    const izquierda = (screen.availLeft || 0) + screen.availWidth - ancho;
+    const w = window.open(URL_INTERACCION, "axio-interaccion", `popup,width=${ancho},height=${alto},left=${izquierda},top=${screen.availTop || 0}`);
+    if (!w) { window.open(URL_INTERACCION, "_blank", "noopener"); return; }
+    try { w.focus(); } catch (_) { /* otra página */ }
+  }
+
+  function crearVentanaInteraccion() {
+    const titulo = el("div", { class: "vi-titulo" });
+    const marco = el("iframe", { class: "vi-marco", title: "App de interacciones de Corpentunida", src: "about:blank",
+      allow: "clipboard-read; clipboard-write", referrerpolicy: "strict-origin-when-cross-origin" });
+    const cargando = el("div", { class: "vi-cargando", text: "⏳ Abriendo la app de interacciones…" });
+    marco.addEventListener("load", () => { if (marco.src !== "about:blank") cargando.hidden = true; });
+    const d = el("dialog", { class: "ventana-interaccion", "aria-label": "Interacción en la app de Corpentunida" },
+      el("div", { class: "vi-cabecera" },
+        el("span", { class: "vi-logo", "aria-hidden": "true", text: "🤝" }),
+        titulo,
+        el("button", { class: "boton boton-chico vi-cedula", type: "button", title: "Copiar la cédula otra vez",
+          onclick: (ev) => d.persona && copiar(d.persona.cedula_limpia, "Cédula copiada: pégala en la app (Ctrl+V).", ev.currentTarget) }, "📋 Cédula"),
+        el("button", { class: "boton boton-texto boton-icono", type: "button", title: "Recargar la app", "aria-label": "Recargar",
+          text: "↻", onclick: () => { cargando.hidden = false; marco.src = URL_INTERACCION; } }),
+        el("button", { class: "boton boton-chico", type: "button", title: "Si aquí no te deja entrar o se sale sola, ábrela en una ventana propia",
+          text: "Abrir en ventana aparte ↗", onclick: () => { abrirInteraccionAparte(); d.close(); } }),
+        el("button", { class: "boton boton-texto boton-icono", type: "button", title: "Maximizar / restaurar", "aria-label": "Maximizar o restaurar",
+          text: "⤢", onclick: () => d.classList.toggle("maximizada") }),
+        el("button", { class: "boton boton-texto boton-icono", type: "button", "aria-label": "Cerrar", title: "Cerrar (la sesión de la app sigue abierta)",
+          text: "✕", onclick: () => d.close() })),
+      el("div", { class: "vi-cuerpo" }, marco, cargando),
+      el("p", { class: "vi-pie", text: "¿Te pide la clave una y otra vez o sale «Página expirada»? Usa «Abrir en ventana aparte ↗»." }));
+    d.titulo = titulo; d.marco = marco; d.cargando = cargando;
+    document.body.append(d);
+    return d;
+  }
+
+  function abrirInteraccion(a) {
+    if (!INTERACCION_DENTRO) {
+      // Primero copiar (con Axio todavía al frente: el portapapeles lo exige) y luego abrir.
+      copiar(a.cedula_limpia, "Cédula copiada: pégala en la app de interacciones (Ctrl+V).");
+      abrirInteraccionAparte();
+      anotarAccion({ tipo: "interaccion", texto: "🤝 Interacción en la app de Corpentunida" }, a.cedula_limpia);
+      return;
+    }
+    const d = ventanaInteraccion || (ventanaInteraccion = crearVentanaInteraccion());
+    d.persona = a;
+    d.titulo.replaceChildren(el("strong", { text: "Interacción · " + (nombrePropio(a.nombre) || "Asociado") }), el("span", { text: "CC " + a.cedula }));
+    if (d.marco.src === "about:blank" || !d.marco.src) { d.cargando.hidden = false; d.marco.src = URL_INTERACCION; }
+    if (!d.open) d.showModal();
+    copiar(a.cedula_limpia, "Cédula copiada: pégala en la app de interacciones (Ctrl+V).");
+    anotarAccion({ tipo: "interaccion", texto: "🤝 Interacción en la app de Corpentunida" }, a.cedula_limpia);
   }
 
   // Al papel va solo la ficha: la persona y sus créditos, en una hoja. Los pagos por mes y la
@@ -2982,6 +3081,8 @@
         detalle: "Tecla F · queda a mano debajo del buscador", claves: "fijar favorito estrella seguir", accion: () => alternarFijado(a.cedula_limpia, a.nombre) } : null,
       a ? { icono: "🔗", titulo: `Copiar el enlace a la ficha de ${nombrePropio(a.nombre) || "la persona"}`, claves: "enlace compartir link url",
         accion: () => copiar(enlacePersona(a.cedula_limpia), "Enlace copiado: quien lo abra entra con su cuenta y llega a esta ficha.") } : null,
+      a ? { icono: "🤝", titulo: `Iniciar interacción con ${nombrePropio(a.nombre) || "la persona"}`, detalle: "Tecla I · la app de Corpentunida, con la cédula copiada",
+        claves: "interaccion corpentunida app gestion cartera", accion: () => abrirInteraccion(a) } : null,
       a ? { icono: "📞", titulo: `Modo llamada con ${nombrePropio(a.nombre) || "la persona"}`, claves: "llamar llamada telefono", accion: () => abrirLlamada(a) } : null,
       { icono: "🔎", titulo: "Buscar varias cédulas", detalle: "Tecla V · pega una lista y mira el estado de todas", claves: "lista masiva varias cedulas", accion: () => abrirBuscarVarias() },
       { icono: "⌨", titulo: "Atajos de teclado", detalle: "Tecla ?", claves: "teclas ayuda", accion: mostrarAtajos },
@@ -3130,7 +3231,7 @@
       // «A»: agenda; «F»: fijar a la persona en pantalla; «J» / «K»: siguiente / anterior (en
       // la lista de trabajo, o entre las filas de resultados); «X»: gestionada sí o no.
       const a = busqueda && busqueda.asociado;
-      const accion = ev.key === "?" ? mostrarAtajos : ev.key === "d" ? () => mostrarTuDia() : ev.key === "l" && a ? () => abrirLlamada(a)
+      const accion = ev.key === "?" ? mostrarAtajos : ev.key === "d" ? () => mostrarTuDia() : ev.key === "l" && a ? () => abrirLlamada(a) : ev.key === "i" && a ? () => abrirInteraccion(a)
         : ev.key === "n" && lista ? () => moverEnLista(1, true) : ev.key === "g" && lista ? gestionadaYSiguiente
         : ev.key === "v" ? () => abrirBuscarVarias() : ev.key === "a" ? () => mostrarAgenda()
         : ev.key === "f" && a ? () => alternarFijado(a.cedula_limpia, a.nombre)
@@ -3779,7 +3880,7 @@
           [["/"], "Ir al buscador"], [["Ctrl", "K"], "Paleta de comandos"], [["Ctrl", "Shift", "H"], "Ocultar la pantalla"],
           [["D"], "Tu día"], [["A"], "Agenda de compromisos"], [["V"], "Buscar varias cédulas"], [["?"], "Ver estos atajos"], [["Esc"], "Cerrar ventanas y menús"]]),
         grupo("Con una persona en pantalla", [
-          [["L"], "Modo llamada"], [["1", "2", "3", "4"], "Resultado de la llamada (en el modo llamada)"],
+          [["I"], "Iniciar interacción (app de Corpentunida)"], [["L"], "Modo llamada"], [["1", "2", "3", "4"], "Resultado de la llamada (en el modo llamada)"],
           [["F"], "Fijarla (o quitarla) de los accesos rápidos"],
           [["Enter"], "Buscar la cédula que copiaste (cuando Axio lo ofrece)"]]),
         grupo("En las tablas de resultados", [

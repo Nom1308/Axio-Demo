@@ -1709,6 +1709,43 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
 .menu-whatsapp-item strong { font-size: 13.5px; }
 .menu-whatsapp-item span { font-size: 12px; color: var(--texto-2); }
 
+/* ---------- acciones de la ficha: interacción, WhatsApp, llamar y «⋯» ---------- */
+.asociado-acciones { align-items: center; }
+.boton-interaccion { padding-inline: 14px; font-weight: 700; }
+.boton-mas-acciones { min-width: 34px; padding-inline: 10px; font-size: 16px; line-height: 1; letter-spacing: .05em; position: relative; }
+/* Fijada: una estrellita dorada sobre el «⋯». */
+.boton-mas-acciones.fijada::after { content: "★"; position: absolute; top: -6px; right: -5px; font-size: 11px; color: #f5c542; text-shadow: 0 0 6px rgba(245, 197, 66, .6); }
+.menu-acciones { width: min(260px, calc(100vw - 16px)); }
+.menu-acciones-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px;
+  background: none; color: inherit; font: 13.5px var(--fuente); text-align: left; cursor: pointer;
+}
+.menu-acciones-item:hover, .menu-acciones-item:focus-visible { background: rgba(47, 125, 246, .14); outline: none; }
+.menu-acciones-item .ma-icono { width: 20px; text-align: center; }
+.menu-acciones-item kbd { margin-left: auto; font: 11px var(--fuente); color: var(--texto-3); border: 1px solid var(--borde); border-radius: 5px; padding: 1px 6px; background: none; }
+
+/* ---------- interacción: la app de Corpentunida dentro de Axio ---------- */
+.ventana-interaccion {
+  width: min(1280px, 96vw); height: min(860px, 92vh); max-width: 100vw; max-height: 100vh; padding: 0;
+  display: none; flex-direction: column; overflow: hidden; color: var(--texto);
+  background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
+  border: 1px solid var(--borde-fuerte); border-radius: 18px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7);
+}
+.ventana-interaccion[open] { display: flex; animation: aparecer-modal .2s ease both; }
+.ventana-interaccion.maximizada { width: 100vw; height: 100vh; border-radius: 0; }
+.ventana-interaccion::backdrop { background: rgba(3, 8, 24, .55); backdrop-filter: blur(3px); }
+.vi-cabecera { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--borde); flex: none; }
+.vi-logo { font-size: 20px; }
+.vi-titulo { display: grid; min-width: 0; margin-right: auto; line-height: 1.25; }
+.vi-titulo strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vi-titulo span { font-size: 12px; color: var(--texto-2); }
+.vi-cabecera .boton-texto { min-width: 34px; padding: 5px 9px; font-size: 16px; line-height: 1; }
+.vi-cuerpo { position: relative; flex: 1; min-height: 0; background: #fff; }
+.vi-marco { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+.vi-cargando { position: absolute; inset: 0; display: grid; place-items: center; color: #5f6368; background: #fff; font-size: 14px; }
+.vi-cargando[hidden] { display: none; }
+.vi-pie { margin: 0; padding: 6px 16px; font-size: 12px; color: var(--texto-3); border-top: 1px solid var(--borde); flex: none; }
+
 /* ---------- modo llamada ---------- */
 .boton-llamar { border-color: rgba(52, 211, 153, .4); }
 .panel-llamada {
