@@ -1,0 +1,17 @@
+{
+  "name": "Axio",
+  "short_name": "Axio",
+  "description": "Buscador de asociados de Corpentunida",
+  "lang": "es",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0B1A5C",
+  "theme_color": "#0B1A5C",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
