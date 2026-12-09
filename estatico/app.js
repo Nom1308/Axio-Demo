@@ -4877,7 +4877,11 @@
     dialogoGuia.querySelector(".guia-temas").replaceChildren(...TEMAS_GUIA.map((x, k) => el("button", {
       type: "button", class: "guia-opcion" + (k === temaGuia ? " activa" : ""), "aria-current": k === temaGuia ? "true" : null,
       onclick: () => { temaGuia = k; pintarGuia(); } },
-    el("span", { class: "guia-num", "aria-hidden": "true", text: String(k + 1) }), el("span", { text: x.titulo }))));
+    el("span", { class: "guia-num", "aria-hidden": "true", text: String(k + 1) }), el("span", { text: x.titulo }))),
+    // Al final de la lista, para repetir el recorrido por la página.
+    el("button", { type: "button", class: "guia-opcion guia-opcion-recorrido",
+      onclick: () => { dialogoGuia.close(); setTimeout(abrirRecorrido, 200); } },
+    el("span", { class: "guia-num", "aria-hidden": "true", text: "↺" }), el("span", { text: "Volver a ver el recorrido" })));
     const video = el("video", { class: "guia-video", src: `${RUTA_GUIA}${t.id}.mp4?v=${VERSION_GUIA}`, poster: `${RUTA_GUIA}${t.id}.jpg?v=${VERSION_GUIA}`,
       muted: true, loop: true, playsinline: true, preload: "auto", "aria-label": "Video: " + t.titulo, controls: quieto ? true : null, autoplay: quieto ? null : true });
     video.muted = true;
@@ -4893,8 +4897,11 @@
       teclas,
       el("div", { class: "guia-botones" },
         el("button", { class: "boton boton-chico", type: "button", text: "▶ Probar ahora", onclick: () => { dialogoGuia.close(); setTimeout(t.probar, 80); } }),
+        ultimo ? el("button", { class: "boton boton-chico", type: "button", text: "↺ Ver el recorrido",
+          onclick: () => { dialogoGuia.close(); setTimeout(abrirRecorrido, 200); } }) : null,
         el("button", { class: "boton boton-principal boton-chico", type: "button", text: ultimo ? (guiaBienvenida ? "¡Empezar!" : "Listo") : "Siguiente →",
-          onclick: () => { if (ultimo) dialogoGuia.close(); else { temaGuia += 1; pintarGuia(); } } }))].filter(Boolean));
+          onclick: () => { if (ultimo) dialogoGuia.close(); else { temaGuia += 1; pintarGuia(); } } }))
+      ].filter(Boolean));
     if (!quieto) video.play().catch(() => {});
     // El siguiente video, de una vez (se ve sin esperar al pasar).
     const sig = TEMAS_GUIA[temaGuia + 1];
