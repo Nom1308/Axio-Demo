@@ -32,7 +32,14 @@
   --campo-hover: rgba(156, 200, 255, .09);
   --borde: rgba(156, 200, 255, .11);
   --borde-fuerte: rgba(156, 200, 255, .20);
-  --brillo: inset 0 1px 0 rgba(200, 225, 255, .08);
+  /* Vidrio líquido (ver «VIDRIO LÍQUIDO» al final): el canto se enciende arriba y a la
+     izquierda como si la luz viniera de ahí, el borde de abajo se hunde un poco, y por
+     dentro hay un brillo arriba y un rebote azul abajo. Todo con sombras: no cuesta nada. */
+  --brillo: inset 1px 1px 0 rgba(225, 238, 255, .16), inset -1px -1px 0 rgba(170, 205, 255, .05),
+            inset 0 26px 34px -30px rgba(225, 238, 255, .22), inset 0 -18px 32px -26px rgba(79, 163, 255, .16);
+  --lamina: radial-gradient(130% 85% at 0% 0%, rgba(205, 228, 255, .085), transparent 52%),
+            linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 30%);
+  --luz-color: 205, 228, 255;
 
   /* Texto */
   --texto: #F2F6FF;
@@ -53,8 +60,15 @@
   --sombra-chica: 0 8px 24px -12px rgba(0, 0, 0, .6);
   --radio: 18px;
   --radio-chico: 12px;
-  --desenfoque: blur(22px) saturate(160%);
+  --desenfoque: blur(22px) saturate(185%) brightness(1.03);
   --aurora-opacidad: .55;
+
+  /* MOVIMIENTO: dos curvas para toda la página. --salida frena largo y suave (lo que se
+     desliza o crece); --resorte llega con un rebote apenas visible, como algo físico (lo
+     que aparece: ventanas, menús, avisos). Si el navegador no entiende linear(), queda
+     una curva parecida. */
+  --salida: cubic-bezier(.16, 1, .3, 1);
+  --resorte: cubic-bezier(.3, 1.25, .5, 1);
 
   --fuente: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, Roboto, sans-serif;
   --fuente-titulo: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
@@ -79,7 +93,11 @@
     --campo-hover: rgba(11, 26, 92, .07);
     --borde: rgba(11, 26, 92, .09);
     --borde-fuerte: rgba(11, 26, 92, .18);
-    --brillo: inset 0 1px 0 rgba(255, 255, 255, .85);
+    --brillo: inset 1px 1px 0 rgba(255, 255, 255, .95), inset -1px -1px 0 rgba(11, 26, 92, .05),
+              inset 0 26px 34px -30px rgba(255, 255, 255, .9), inset 0 -18px 32px -26px rgba(47, 125, 246, .10);
+    --lamina: radial-gradient(130% 85% at 0% 0%, rgba(255, 255, 255, .55), transparent 52%),
+              linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 30%);
+    --luz-color: 255, 255, 255;
     --texto: #0B1A5C;
     --texto-2: rgba(11, 26, 92, .66);
     --texto-3: rgba(11, 26, 92, .52);
@@ -110,7 +128,11 @@
   --campo-hover: rgba(11, 26, 92, .07);
   --borde: rgba(11, 26, 92, .09);
   --borde-fuerte: rgba(11, 26, 92, .18);
-  --brillo: inset 0 1px 0 rgba(255, 255, 255, .85);
+  --brillo: inset 1px 1px 0 rgba(255, 255, 255, .95), inset -1px -1px 0 rgba(11, 26, 92, .05),
+            inset 0 26px 34px -30px rgba(255, 255, 255, .9), inset 0 -18px 32px -26px rgba(47, 125, 246, .10);
+  --lamina: radial-gradient(130% 85% at 0% 0%, rgba(255, 255, 255, .55), transparent 52%),
+            linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 30%);
+  --luz-color: 255, 255, 255;
   --texto: #0B1A5C;
   --texto-2: rgba(11, 26, 92, .66);
   --texto-3: rgba(11, 26, 92, .52);
@@ -130,6 +152,10 @@
   --g-pendiente: #D92D30; --g-sin: #7D8BB5; --g-cartera: #C98A00; --g-referencia: #8E4FD6; --g-ingresado: #0F9F6E;
   --g-acento: #2453C7; --g-pista: rgba(11, 26, 92, .07);
   color-scheme: light;
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root { --resorte: linear(0, 0.042, 0.142, 0.271, 0.408, 0.54, 0.658, 0.758, 0.839, 0.903, 0.95, 0.983, 1.006, 1.019, 1.026, 1.028, 1.028, 1.025, 1.021, 1.018, 1.014, 1.01, 1.007, 1.005, 1.003, 1.002, 1.001, 1, 1, 0.999, 0.999, 0.999, 1); }
 }
 
 /* ---------- base ---------- */
@@ -276,7 +302,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
 .pagina-login { display: grid; place-items: center; padding: 24px 16px; }
 .tarjeta-login {
   width: 100%; max-width: 410px; border-radius: 26px; padding: 40px 34px 28px;
-  background: var(--vidrio-alto); animation: aparecer .6s cubic-bezier(.2, .8, .2, 1) both;
+  background: var(--vidrio-alto); animation: aparecer .6s var(--salida) both;
 }
 .login-marca { text-align: center; margin-bottom: 26px; }
 .login-marca .logo { margin: 0 auto 18px; display: block; }
@@ -295,7 +321,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 10V7a6 6 0 1112 0v3h1a1 1 0 011 1v10a1 1 0 01-1 1H5a1 1 0 01-1-1V11a1 1 0 011-1h1zm2 0h8V7a4 4 0 10-8 0v3z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-@keyframes aparecer { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+/* Sin «filter» en el final: así, al terminar, manda el filtro propio del elemento (p. ej. el
+   modo enfoque del tablero) y no un «none» fijado por la animación. */
+@keyframes aparecer { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; } }
+/* Las tablas grandes entran sin desenfoque: desenfocar mil filas en cada cuadro sí pesa. */
+@keyframes aparecer-limpio { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
 
 /* ==========================================================================
    BARRA SUPERIOR
@@ -319,7 +349,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
   position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 16px;
   border: 0; background: transparent; color: var(--texto); cursor: pointer; overflow: hidden;
 }
-.velo-privacidad[open] { display: grid; place-items: center; animation: velo-entra .4s cubic-bezier(.2, .8, .2, 1) both; }
+.velo-privacidad[open] { display: grid; place-items: center; animation: velo-entra .4s var(--salida) both; }
 .velo-privacidad::backdrop { background: rgba(3, 10, 36, .5); backdrop-filter: blur(24px) saturate(.75); animation: velo-fondo .4s ease both; }
 .velo-privacidad.saliendo { animation: velo-sale .22s ease both; }
 .velo-privacidad.saliendo::backdrop { animation: velo-fondo-sale .22s ease both; }
@@ -366,7 +396,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
   padding: 14px; border-radius: var(--radio); background: var(--vidrio-solido);
   border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra);
   -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
-  animation: aparecer .25s cubic-bezier(.2, .8, .2, 1) both;
+  animation: aparecer .25s var(--salida) both;
 }
 .menu-cabecera { display: flex; align-items: center; gap: 11px; padding: 2px 4px 12px; border-bottom: 1px solid var(--borde); }
 .menu-cabecera .avatar { width: 38px; height: 38px; font-size: 15px; }
@@ -406,7 +436,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
    ========================================================================== */
 .contenido { max-width: 1560px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) clamp(16px, 3vw, 36px) 64px; }
 
-.portada { text-align: center; margin: clamp(12px, 6vh, 64px) auto 30px; max-width: 760px; animation: aparecer .7s cubic-bezier(.2, .8, .2, 1) both; }
+.portada { text-align: center; margin: clamp(12px, 6vh, 64px) auto 30px; max-width: 760px; animation: aparecer .7s var(--salida) both; }
 .portada h1 {
   margin: 0; font-family: var(--fuente-titulo); font-weight: 700;
   font-size: clamp(30px, 5vw, 52px); line-height: 1.08; letter-spacing: -.04em;
@@ -418,8 +448,8 @@ body:has(#barra-resultados:not([hidden])) .portada { display: none; }
 .panel-busqueda {
   max-width: 920px; margin: 0 auto; padding: 10px; border-radius: 24px;
   background: var(--vidrio-alto);
-  transition: max-width .4s cubic-bezier(.2, .8, .2, 1);
-  animation: aparecer .7s .08s cubic-bezier(.2, .8, .2, 1) both;
+  transition: max-width .4s var(--salida);
+  animation: aparecer .7s .08s var(--salida) both;
 }
 body:has(#barra-resultados:not([hidden])) .panel-busqueda { max-width: 100%; }
 
@@ -464,7 +494,7 @@ body:has(#barra-resultados:not([hidden])) .panel-busqueda { max-width: 100%; }
 .barra-resultados {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
   margin: 22px 0 16px; padding: 12px 14px 12px 20px; border-radius: var(--radio);
-  animation: aparecer .45s cubic-bezier(.2, .8, .2, 1) both;
+  animation: aparecer .45s var(--salida) both;
 }
 .resumen { margin: 0; font-family: var(--fuente-titulo); font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
 .acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -584,7 +614,7 @@ tbody tr.fila-referencia_erronea td:first-child { box-shadow: inset 4px 0 0 #DB2
   margin: 18px 0; padding: 20px 22px; border-radius: var(--radio);
   background: var(--vidrio); border: 1px solid rgba(52, 211, 153, .28);
   box-shadow: var(--sombra-chica), var(--brillo), 0 0 0 1px rgba(52, 211, 153, .06), 0 18px 50px -30px rgba(52, 211, 153, .55);
-  animation: aparecer .45s cubic-bezier(.2, .8, .2, 1) both;
+  animation: aparecer .45s var(--salida) both;
 }
 .asociado-cabecera { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .asociado-avatar {
@@ -621,7 +651,7 @@ tbody tr.fila-referencia_erronea td:first-child { box-shadow: inset 4px 0 0 #DB2
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px 16px 14px;
   border: 1px solid var(--borde); border-left: 1px solid var(--borde); border-radius: 16px; position: relative; overflow: hidden;
   background: linear-gradient(160deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .01));
-  animation: aparecer .4s cubic-bezier(.2, .8, .2, 1) both;
+  animation: aparecer .4s var(--salida) both;
 }
 .tarjeta-credito:nth-child(2) { animation-delay: .04s; }
 .tarjeta-credito:nth-child(3) { animation-delay: .08s; }
@@ -682,9 +712,9 @@ tbody tr.fila-referencia_erronea td:first-child { box-shadow: inset 4px 0 0 #DB2
   background: var(--vidrio-alto); border-color: var(--borde-fuerte);
   box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .75), var(--brillo);
 }
-.detalle[open] { animation: aparecer-modal .32s cubic-bezier(.2, .9, .25, 1) both; }
+.detalle[open] { animation: aparecer-modal .32s var(--resorte) both; }
 .detalle::backdrop { background: rgba(3, 10, 36, .55); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
-@keyframes aparecer-modal { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes aparecer-modal { from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(8px); } to { opacity: 1; transform: none; } }
 
 .detalle-cabecera {
   position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center;
@@ -797,9 +827,9 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 50;
   padding: 11px 20px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--texto);
   background: var(--vidrio-solido); border-color: var(--borde-fuerte);
-  animation: toast-entra .35s cubic-bezier(.2, .9, .25, 1.2) both;
+  animation: toast-entra .35s var(--resorte) both;
 }
-@keyframes toast-entra { from { opacity: 0; transform: translate(-50%, 12px) scale(.95); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes toast-entra { from { opacity: 0; transform: translate(-50%, 16px) scale(.9); filter: blur(6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 .nota-parcial { display: block; color: var(--ambar); font-size: 13px; }
 
@@ -814,7 +844,9 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
 .quieto, .quieto * { animation: none !important; }
 
 /* La palabra dorada del título brilla despacio. */
-.degradado { background-size: 220% auto; animation: brillo-dorado 7s ease-in-out infinite; }
+/* Unas pocas pasadas al llegar y luego quieta: animar el fondo de un texto recalcula
+   estilos en cada cuadro (~90 veces por segundo) mientras la portada está a la vista. */
+.degradado { background-size: 220% auto; animation: brillo-dorado 7s ease-in-out 3; }
 @keyframes brillo-dorado { 50% { background-position: 100% center; } }
 
 /* Al escribir en el buscador, un borde de luz gira alrededor del panel. */
@@ -824,9 +856,13 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   background: conic-gradient(from var(--borde-giro), transparent 0deg, #4FA3FF 70deg, #34D399 120deg, transparent 190deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
-  opacity: 0; transition: opacity .4s ease; animation: borde-giro 4s linear infinite;
+  opacity: 0; transition: opacity .4s ease; animation: borde-giro 4s linear infinite paused;
 }
-.panel-busqueda:focus-within::before { opacity: 1; }
+/* Gira solo mientras se escribe (.escribiendo, ver app.js): girar un ángulo registrado
+   recalcula estilos en cada cuadro, y el buscador pasa casi todo el día con el foco puesto.
+   Con el foco y sin escribir, la luz queda quieta y tenue. */
+.panel-busqueda:focus-within::before { opacity: .55; }
+.panel-busqueda.escribiendo::before { opacity: 1; animation-play-state: running; }
 @keyframes borde-giro { to { --borde-giro: 360deg; } }
 
 /* Botón principal: un reflejo que lo cruza al pasar el mouse. */
@@ -834,7 +870,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
 .boton-principal::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%);
-  transform: translateX(-120%); transition: transform .7s cubic-bezier(.2, .8, .2, 1);
+  transform: translateX(-120%); transition: transform .7s var(--salida);
 }
 .boton-principal:hover::after { transform: translateX(120%); }
 
@@ -852,23 +888,25 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(156, 200, 255, .13), transparent 45%);
 }
 .tarjeta-credito:hover::after { opacity: 1; }
-.tarjeta-credito { transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease, border-color .25s ease; }
+.tarjeta-credito { transition: transform .25s var(--salida), box-shadow .25s ease, border-color .25s ease; }
 .tarjeta-credito.credito-clic:hover { box-shadow: 0 18px 40px -22px rgba(47, 125, 246, .9); }
 .tarjeta-credito.credito-mora.credito-clic:hover { box-shadow: 0 18px 40px -22px rgba(239, 68, 68, .9); }
 
 /* La barra mora / al día crece desde la izquierda. */
-.asociado-barra span { transform-origin: left; animation: barra-crece .9s cubic-bezier(.2, .8, .2, 1) .15s both; }
+.asociado-barra span { transform-origin: left; animation: barra-crece .9s var(--salida) .15s both; }
 .asociado-barra span + span { animation-delay: .3s; }
 @keyframes barra-crece { from { transform: scaleX(0); } }
 
 /* Resultados nuevos: las filas entran en cascada (solo al buscar, no al filtrar). */
-.resultados-nuevos .grupo { animation: aparecer .45s cubic-bezier(.2, .8, .2, 1) both; }
-.resultados-nuevos tbody tr { animation: fila-entra .4s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 22ms + 80ms); }
+.resultados-nuevos .grupo { animation: aparecer-limpio .45s var(--salida) both; }
+/* Solo las primeras filas (las que se ven): animar las mil de una búsqueda amplia a la vez
+   congelaba la página varios segundos recalculando estilos. Las demás llegan quietas. */
+.resultados-nuevos tbody tr:nth-child(-n+24) { animation: fila-entra .4s var(--salida) both; animation-delay: calc(var(--i, 0) * 22ms + 80ms); }
 @keyframes fila-entra { from { opacity: 0; transform: translateY(6px); } }
 
 /* El detalle se arma por partes al abrirse: un ascenso corto y suave. */
-.detalle[open] .detalle-cuerpo > * { animation: aparecer-suave .35s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes aparecer-suave { from { opacity: 0; transform: translateY(5px); } }
+.detalle[open] .detalle-cuerpo > * { animation: aparecer-suave .35s var(--salida) both; }
+@keyframes aparecer-suave { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
 .detalle[open] .detalle-cuerpo > :nth-child(2) { animation-delay: .04s; }
 .detalle[open] .detalle-cuerpo > :nth-child(3) { animation-delay: .08s; }
 .detalle[open] .detalle-cuerpo > :nth-child(4) { animation-delay: .12s; }
@@ -876,7 +914,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
 .detalle[open] .detalle-cuerpo > :nth-child(n+6) { animation-delay: .2s; }
 
 /* Chips de recientes y de fuentes: aparecen uno tras otro. */
-.recientes button, .fuentes > span { animation: aparecer .35s cubic-bezier(.2, .8, .2, 1) both; }
+.recientes button, .fuentes > span { animation: aparecer .35s var(--salida) both; }
 .recientes button:nth-of-type(2), .fuentes > span:nth-of-type(2) { animation-delay: .04s; }
 .recientes button:nth-of-type(3), .fuentes > span:nth-of-type(3) { animation-delay: .08s; }
 .recientes button:nth-of-type(n+4), .fuentes > span:nth-of-type(n+4) { animation-delay: .12s; }
@@ -895,7 +933,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .6), var(--brillo);
   -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
 }
-.tabla-completa:not([hidden]) { display: flex; flex-direction: column; animation: aparecer .32s cubic-bezier(.2, .9, .25, 1) both; }
+.tabla-completa:not([hidden]) { display: flex; flex-direction: column; animation: aparecer-limpio .32s var(--resorte) both; }
 
 .tc-barra {
   flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px 22px;
@@ -910,7 +948,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
 .tc-chip {
   display: inline-flex; align-items: center; max-width: 100%; border-radius: 99px; font-size: 12px;
   background: var(--degradado-suave); border: 1px solid rgba(47, 125, 246, .3);
-  animation: aparecer .25s cubic-bezier(.2, .8, .2, 1) both;
+  animation: aparecer .25s var(--salida) both;
 }
 .tc-chip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .tc-chip-texto { min-width: 0; padding: 4px 4px 4px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -964,9 +1002,9 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   /* Opaco: dentro de la tabla el desenfoque del fondo no actúa y se leerían las filas de atrás. */
   border-radius: 16px; background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra);
-  animation: tc-menu-entra .18s cubic-bezier(.2, .9, .25, 1) both;
+  animation: tc-menu-entra .18s var(--resorte) both;
 }
-@keyframes tc-menu-entra { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes tc-menu-entra { from { opacity: 0; transform: translateY(-6px) scale(.97); filter: blur(4px); } }
 .tc-menu-titulo { font-size: 12px; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: .06em; overflow-wrap: anywhere; }
 .tc-menu-orden { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--borde); }
 .tc-orden {
@@ -1014,7 +1052,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .6), var(--brillo);
   -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
 }
-.tablero:not([hidden]) { animation: aparecer .32s cubic-bezier(.2, .9, .25, 1) both; }
+.tablero:not([hidden]) { animation: aparecer .32s var(--resorte) both; }
 .tb-barra {
   display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px 22px;
   border-bottom: 1px solid var(--borde); background: var(--vidrio-solido);
@@ -1056,7 +1094,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 .tb-fila-n { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
 .tb-fila-suma { font-variant-numeric: tabular-nums; color: var(--texto-2); text-align: right; min-width: 74px; }
 .tb-pista { grid-column: 1 / -1; display: block; height: 6px; border-radius: 99px; background: var(--g-pista); overflow: hidden; }
-.tb-barra-h { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; transform-origin: left; animation: barra-crece .7s cubic-bezier(.2, .8, .2, 1) both; }
+.tb-barra-h { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; transform-origin: left; animation: barra-crece .7s var(--salida) both; }
 .tb-fila-barra { grid-template-columns: 120px minmax(0, 1fr) auto; }
 .tb-fila-barra .tb-pista { grid-column: auto; height: 10px; }
 
@@ -1076,7 +1114,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 .tb-columna:hover, .tb-columna:focus-visible { background: var(--campo-hover); outline: none; }
 .tb-pila {
   width: min(24px, 70%); display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden;
-  transform-origin: bottom; animation: columna-crece .7s cubic-bezier(.2, .8, .2, 1) both;
+  transform-origin: bottom; animation: columna-crece .7s var(--salida) both;
 }
 .tb-pila span { display: block; min-height: 2px; }
 @keyframes columna-crece { from { transform: scaleY(0); } }
@@ -1088,7 +1126,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 .tb-linea-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13px; }
 .tb-linea-cabecera span { color: var(--texto-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .tb-apilada { display: flex; gap: 2px; height: 10px; border-radius: 4px; overflow: hidden; }
-.tb-apilada span { display: block; transform-origin: left; animation: barra-crece .7s cubic-bezier(.2, .8, .2, 1) both; }
+.tb-apilada span { display: block; transform-origin: left; animation: barra-crece .7s var(--salida) both; }
 .tb-linea-pie { font-size: 12px; color: var(--texto-3); }
 
 /* El globo de los gráficos. */
@@ -1223,7 +1261,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
   padding: 12px 14px 12px 18px; border-radius: 16px; font-size: 13.5px;
   background: var(--vidrio-solido); border: 1px solid rgba(252, 180, 0, .45); box-shadow: var(--sombra);
   -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
-  animation: toast-entra .35s cubic-bezier(.2, .9, .25, 1.2) both;
+  animation: toast-entra .35s var(--resorte) both;
 }
 .aviso-inactividad strong { color: var(--ambar); }
 .aviso-inactividad-texto { color: var(--texto-2); font-variant-numeric: tabular-nums; }
@@ -1351,7 +1389,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
   animation: le-halo 1.4s 1.5s ease-out both;
 }
 @keyframes le-halo { 0% { opacity: 0; transform: scale(.9); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.18); } }
-.le-fondo { transform-box: fill-box; transform-origin: center; animation: le-fondo .7s cubic-bezier(.2, .8, .2, 1) both; }
+.le-fondo { transform-box: fill-box; transform-origin: center; animation: le-fondo .7s var(--salida) both; }
 @keyframes le-fondo { from { opacity: 0; transform: scale(.55) rotate(-10deg); } }
 /* pathLength="1": el trazo completo mide 1. Empieza arriba y gira con las agujas del reloj. */
 .le-aro { stroke-dasharray: 1; transform-box: fill-box; transform-origin: center; transform: rotate(-90deg); animation: le-trazo .75s .3s cubic-bezier(.65, 0, .25, 1) both; }
@@ -1370,9 +1408,9 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
   transform: translateX(-110%); animation: le-reflejo 1.1s 1.6s cubic-bezier(.4, 0, .2, 1) both;
 }
 @keyframes le-reflejo { to { transform: translateX(110%); } }
-.pagina-login .login-marca h1 { animation: aparecer .6s .45s cubic-bezier(.2, .8, .2, 1) both; }
-.pagina-login .login-marca .subtitulo { animation: aparecer .6s .6s cubic-bezier(.2, .8, .2, 1) both; }
-.pagina-login .tarjeta-login > :not(.login-marca) { animation: aparecer .6s .8s cubic-bezier(.2, .8, .2, 1) both; }
+.pagina-login .login-marca h1 { animation: aparecer .6s .45s var(--salida) both; }
+.pagina-login .login-marca .subtitulo { animation: aparecer .6s .6s var(--salida) both; }
+.pagina-login .tarjeta-login > :not(.login-marca) { animation: aparecer .6s .8s var(--salida) both; }
 .pagina-login .aurora { animation: aurora-entra 1.6s ease-out both; }
 @keyframes aurora-entra { from { opacity: 0; } }
 
@@ -1385,28 +1423,28 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 .pagina-login .login-marca h1.titulo-letras { animation: none; }
 .titulo-letras .letra {
   display: inline-block;
-  animation: letra-entra .7s cubic-bezier(.2, .8, .2, 1) both, letra-brillo .7s ease-in-out;
+  animation: letra-entra .7s var(--salida) both, letra-brillo .7s ease-in-out;
   animation-delay: calc(.4s + var(--i) * 70ms), calc(1.7s + var(--i) * 80ms);
 }
 @keyframes letra-entra { from { opacity: 0; transform: translateY(.4em) scale(.92); filter: blur(6px); } }
 @keyframes letra-brillo { 50% { color: var(--dorado-claro); text-shadow: 0 0 22px rgba(252, 180, 0, .65); } }
 /* La frase, palabra por palabra. */
 .pagina-login .login-marca .subtitulo.frase-palabras { animation: none; }
-.frase-palabras .palabra { display: inline-block; animation: palabra-entra .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.85s + var(--i) * 55ms); }
+.frase-palabras .palabra { display: inline-block; animation: palabra-entra .6s var(--salida) both; animation-delay: calc(.85s + var(--i) * 55ms); }
 @keyframes palabra-entra { from { opacity: 0; transform: translateY(5px); filter: blur(3px); } }
 
 /* La tarjeta se inclina hacia el puntero y un reflejo sigue la luz; el fondo, al revés. */
 .pagina-login .tarjeta-login.tarjeta-viva {
   animation: none;
   transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform .6s cubic-bezier(.2, .8, .2, 1), padding-bottom .8s cubic-bezier(.2, .8, .2, 1), box-shadow .2s;
+  transition: transform .6s var(--salida), padding-bottom .8s var(--salida), box-shadow .2s;
 }
 .pagina-login .tarjeta-login::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .5s ease;
   background: radial-gradient(460px circle at var(--lx, 50%) var(--ly, 0%), rgba(200, 225, 255, .11), transparent 60%);
 }
 .pagina-login .tarjeta-login.con-luz::before { opacity: 1; }
-.pagina-login .aurora { transform: translate3d(var(--px, 0px), var(--py, 0px), 0); transition: transform 1.6s cubic-bezier(.2, .8, .2, 1); }
+.pagina-login .aurora { transform: translate3d(var(--px, 0px), var(--py, 0px), 0); transition: transform 1.6s var(--salida); }
 
 /* El cielo según la hora (portada.js pone data-momento), siempre en los azules de la marca:
    en la mañana con un toque dorado de amanecer, en la tarde más luminoso, de noche más hondo. */
@@ -1424,7 +1462,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
    misma página en la versión de navegador, de una página a otra en el servidor). */
 @view-transition { navigation: auto; }
 .logo-entrada, .barra .logo { view-transition-name: logo-axio; }
-::view-transition-group(logo-axio) { animation-duration: .6s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-group(logo-axio) { animation-duration: .6s; animation-timing-function: var(--salida); }
 ::view-transition-old(logo-axio), ::view-transition-new(logo-axio) { height: 100%; }
 
 /* La foto de la cuenta (versión de navegador) encima de la inicial. */
@@ -1437,7 +1475,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 .saludo {
   display: inline-flex; align-items: center; gap: 12px; margin: 0 auto 18px; padding: 6px 18px 6px 6px; border-radius: 99px;
   background: var(--vidrio); border: 1px solid var(--borde); box-shadow: var(--brillo); text-align: left;
-  animation: aparecer .6s cubic-bezier(.2, .8, .2, 1) both;
+  animation: aparecer .6s var(--salida) both;
 }
 .saludo-avatar { width: 38px; height: 38px; font-size: 15px; }
 .saludo-texto { display: grid; line-height: 1.25; }
@@ -1447,13 +1485,16 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 /* Cifras del tablero que abren lo que cuentan (pagos del día, por gestionar). */
 .tb-cifra-boton {
   font: inherit; color: var(--texto); text-align: left; cursor: pointer;
-  transition: transform .2s cubic-bezier(.2, .8, .2, 1), border-color .2s ease, background .2s ease;
+  transition: transform .2s var(--salida), border-color .2s ease, background .2s ease;
 }
 .tb-cifra-boton:hover, .tb-cifra-boton:focus-visible { transform: translateY(-2px); border-color: rgba(79, 163, 255, .45); background: var(--campo-hover); }
 .tb-cifra-boton .tb-cifra-detalle::after { content: " ›"; }
 
 /* Después de la primera búsqueda la portada se retira y el buscador ocupa todo el ancho. */
 .con-busqueda .portada { display: none; }
+/* Ya trabajando, la aurora queda quieta donde iba: casi no se ve detrás de los resultados y
+   moverla obligaba a redibujar cada cuadro los vidrios desenfocados que tiene encima. */
+.con-busqueda .aurora span { animation-play-state: paused; }
 .con-busqueda .panel-busqueda { max-width: 100%; }
 
 /* En las transiciones de pantalla completa (la lupa que viaja), el resto se funde rápido.
@@ -1469,11 +1510,11 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
   position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 20; padding: 6px;
   border-radius: 18px; background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra);
-  animation: tc-menu-entra .18s cubic-bezier(.2, .9, .25, 1) both;
+  animation: tc-menu-entra .18s var(--resorte) both;
 }
 .sug-item {
   display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 12px; cursor: pointer;
-  animation: fila-entra .3s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 30ms);
+  animation: fila-entra .3s var(--salida) both; animation-delay: calc(var(--i, 0) * 30ms);
 }
 .sug-item.activa { background: var(--resaltado-fuerte); }
 .sug-avatar {
@@ -1502,7 +1543,7 @@ kbd {
   background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .75), var(--brillo);
 }
-.paleta[open] { display: flex; flex-direction: column; animation: aparecer-modal .24s cubic-bezier(.2, .9, .25, 1) both; }
+.paleta[open] { display: flex; flex-direction: column; animation: aparecer-modal .24s var(--resorte) both; }
 .paleta.cerrando[open] { animation: paleta-sale .18s ease both; pointer-events: none; }
 @keyframes paleta-sale { to { opacity: 0; transform: translateY(-6px) scale(.98); } }
 .paleta::backdrop { background: rgba(3, 10, 36, .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -1533,7 +1574,8 @@ kbd {
    ========================================================================== */
 .tb-columna .tb-pila { animation-delay: calc(var(--i, 0) * 45ms); }
 .por-ver .tb-pila, .por-ver .tb-barra-h, .por-ver .tb-apilada span, .por-ver .tl-item { animation-play-state: paused; }
-.tl-item { animation: aparecer .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.tl-item { animation: aparecer .45s var(--salida) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.tl-item:nth-child(n+15) { animation: none; }   /* «Ver los N movimientos»: solo los primeros entran en cascada */
 .ficha-columnas button.tb-columna { cursor: pointer; }
 .ficha-columnas .tb-columna-vacia { cursor: default; }
 .ficha-columnas .tb-pila { transition: opacity .25s ease, filter .25s ease; }
@@ -1559,7 +1601,7 @@ kbd {
    mientras la ventana crece (aparece suave cuando ya está en su sitio) o se cierra. */
 .detalle.desde-origen[open] { animation: none; transform-origin: 0 0; }
 .detalle.cerrando { transform-origin: 0 0; pointer-events: none; }
-.detalle-cabecera, .detalle-cuerpo { transition: opacity .3s ease, transform .35s cubic-bezier(.2, .8, .2, 1); }
+.detalle-cabecera, .detalle-cuerpo { transition: opacity .3s ease, transform .35s var(--salida); }
 .detalle.creciendo .detalle-cabecera, .detalle.creciendo .detalle-cuerpo { opacity: 0; transform: translateY(6px); transition: none; }
 /* Desde una fila, el contenido entra de una vez (sin la cascada de piezas). */
 .detalle.desde-origen .detalle-cuerpo > * { animation: none; }
@@ -1589,7 +1631,7 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
 }
 
 /* ---------- sin resultados: la lupa buscando ---------- */
-.sin-resultados { display: grid; justify-items: center; gap: 6px; margin: 34px auto 20px; max-width: 460px; text-align: center; animation: aparecer .5s cubic-bezier(.2, .8, .2, 1) both; }
+.sin-resultados { display: grid; justify-items: center; gap: 6px; margin: 34px auto 20px; max-width: 460px; text-align: center; animation: aparecer .5s var(--salida) both; }
 .sin-resultados strong { font-family: var(--fuente-titulo); font-size: 18px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .sin-resultados p { margin: 0; color: var(--texto-2); font-size: 13.5px; }
 .sin-resultados .sugerencia { margin-top: 6px; font-size: 14px; }
@@ -1605,7 +1647,7 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
 @keyframes sr-flota { 50% { transform: translate(4px, -7px); opacity: .55; } }
 
 /* El estado del pago cambió (se gestionó): un pulso. */
-.estado-pago.estado-cambio { animation: estado-cambio .9s cubic-bezier(.2, .8, .2, 1); }
+.estado-pago.estado-cambio { animation: estado-cambio .9s var(--salida); }
 @keyframes estado-cambio {
   0% { transform: scale(.97); }
   35% { transform: scale(1.02); box-shadow: 0 0 0 6px rgba(255, 255, 255, .18), 0 18px 40px -12px rgba(0, 0, 0, .6); }
@@ -1649,7 +1691,7 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   border-radius: 24px; color: var(--texto); background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .75), var(--brillo);
 }
-.dialogo-axio[open] { display: flex; flex-direction: column; animation: aparecer-modal .3s cubic-bezier(.2, .9, .25, 1) both; }
+.dialogo-axio[open] { display: flex; flex-direction: column; animation: aparecer-modal .3s var(--resorte) both; }
 .dialogo-axio::backdrop { background: rgba(3, 10, 36, .55); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
 .dialogo-axio-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid var(--borde); }
 .dialogo-axio-cabecera h2 { margin: 0; font-family: var(--fuente-titulo); font-size: 20px; font-weight: 750; letter-spacing: -.02em; }
@@ -1753,11 +1795,11 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   display: flex; flex-direction: column; overflow: hidden; color: var(--texto);
   background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); border-radius: 22px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .75), var(--brillo);
-  animation: llamada-entra .32s cubic-bezier(.2, .9, .25, 1) both;
+  animation: llamada-entra .32s var(--resorte) both;
 }
 .panel-llamada:focus { outline: none; }
 .panel-llamada.saliendo { animation: llamada-sale .2s ease both; }
-@keyframes llamada-entra { from { opacity: 0; transform: translateY(22px) scale(.97); } }
+@keyframes llamada-entra { from { opacity: 0; transform: translateY(22px) scale(.95); filter: blur(6px); } }
 @keyframes llamada-sale { to { opacity: 0; transform: translateY(14px) scale(.98); } }
 .ll-cabecera { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--borde); }
 .ll-titulo { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--verde); }
@@ -1824,10 +1866,10 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 99px; font-size: 13.5px;
   color: var(--texto); background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); box-shadow: 0 20px 50px -16px rgba(0, 0, 0, .7), var(--brillo);
-  animation: oferta-entra .35s cubic-bezier(.2, .9, .25, 1.2) both;
+  animation: oferta-entra .35s var(--resorte) both;
 }
 .oferta-portapapeles[hidden] { display: none; }
-@keyframes oferta-entra { from { opacity: 0; transform: translate(-50%, -12px) scale(.96); } }
+@keyframes oferta-entra { from { opacity: 0; transform: translate(-50%, -14px) scale(.94); filter: blur(5px); } }
 .oferta-texto strong { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .oferta-portapapeles .boton-principal kbd { margin-left: 4px; color: inherit; background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .3); box-shadow: none; }
 .oferta-cerrar { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
@@ -1891,10 +1933,10 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   display: flex; flex-direction: column; overflow: hidden; color: var(--texto);
   background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .7), var(--brillo);
-  animation: lista-entra .32s cubic-bezier(.2, .9, .25, 1) both;
+  animation: lista-entra .32s var(--resorte) both;
 }
 .panel-lista[hidden] { display: none; }
-@keyframes lista-entra { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes lista-entra { from { opacity: 0; transform: translateX(-22px) scale(.98); filter: blur(4px); } }
 body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1)); }
 .pl-cabecera { display: flex; align-items: center; gap: 2px; padding: 12px 8px 8px 16px; }
 .pl-titulo { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -1903,7 +1945,7 @@ body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1))
 .pl-icono { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 10px; font-size: 14px; }
 .pl-icono.pl-confirmar { color: var(--rojo); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .pl-avance { margin: 0 16px; height: 3px; }
-.pl-avance span { transition: width .45s cubic-bezier(.2, .8, .2, 1); }
+.pl-avance span { transition: width .45s var(--salida); }
 .pl-filtro { padding: 8px 16px 6px; font-size: 12px; }
 .pl-filas { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 2px 8px 8px; list-style: none; display: grid; align-content: start; gap: 2px; }
 .pl-fila { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-radius: 12px; border: 1px solid transparent; transition: background .2s ease, opacity .25s ease; }
@@ -1965,7 +2007,7 @@ body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1))
 }
 @keyframes vivo-respira { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
 /* Llegó un cambio de la Matriz: un latido dorado, una sola vez. */
-.vivo-punto.vivo-latido { animation: vivo-latido 1.4s cubic-bezier(.2, .8, .2, 1); }
+.vivo-punto.vivo-latido { animation: vivo-latido 1.4s var(--salida); }
 @keyframes vivo-latido {
   0% { background: var(--dorado); box-shadow: 0 0 0 0 rgba(252, 180, 0, .7); transform: scale(1.5); }
   60% { box-shadow: 0 0 0 9px rgba(252, 180, 0, 0); }
@@ -1991,8 +2033,8 @@ body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1))
 .asociado-frase .af-dia { color: var(--verde); font-weight: 650; }
 .asociado-frase .af-ojo { color: var(--ambar); font-weight: 600; }
 .af-sep { color: var(--texto-3); white-space: pre; }
-.asociado .asociado-frase { animation: frase-entra .5s cubic-bezier(.2, .8, .2, 1) .12s both; }
-@keyframes frase-entra { from { opacity: 0; transform: translateY(4px); } }
+.asociado .asociado-frase { animation: frase-entra .5s var(--salida) .12s both; }
+@keyframes frase-entra { from { opacity: 0; transform: translateY(5px); filter: blur(3px); } }
 
 /* ---------- errores que dicen qué hacer ---------- */
 .aviso-amable {
@@ -2031,7 +2073,7 @@ body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1))
 .cel-puntos i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--dorado); box-shadow: 0 0 8px rgba(252, 180, 0, .8); animation: cel-punto 1s cubic-bezier(.3, 1.6, .5, 1) both; }
 .cel-puntos i:nth-child(2) { width: 9px; height: 9px; animation-delay: .1s; }
 .cel-puntos i:nth-child(3) { animation-delay: .2s; }
-@keyframes cel-entra { from { opacity: 0; transform: translate(-50%, 16px) scale(.92); } }
+@keyframes cel-entra { from { opacity: 0; transform: translate(-50%, 18px) scale(.9); filter: blur(5px); } }
 @keyframes cel-sale { to { opacity: 0; transform: translate(-50%, 8px) scale(.97); } }
 @keyframes cel-punto { 0% { transform: translateY(8px) scale(0); } 60% { transform: translateY(-4px) scale(1.2); } 100% { transform: none; } }
 body.con-lista .celebracion { bottom: auto; top: 84px; }
@@ -2049,7 +2091,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
   background: linear-gradient(135deg, #0B1A5C 0%, #1E3A8A 55%, #2F7DF6 100%);
   box-shadow: 0 16px 34px -10px rgba(11, 26, 92, .8), 0 0 0 1px rgba(255, 255, 255, .12) inset;
   opacity: 0; transform: translateY(14px) scale(.9); pointer-events: none;
-  transition: opacity .25s ease, transform .3s cubic-bezier(.2, .9, .25, 1.2);
+  transition: opacity .25s ease, transform .3s var(--resorte);
 }
 .lupa-flotante svg { width: 34px; height: 34px; }
 .lupa-flotante.visible { opacity: 1; transform: none; pointer-events: auto; }
@@ -2064,7 +2106,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 /* ---------- celular: deslizar para chulear ---------- */
 .pl-fila { position: relative; touch-action: pan-y; }
 .pl-fila.deslizando { transition: none; background: var(--campo-hover); }
-.pl-fila:not(.deslizando) { transition: background .2s ease, opacity .25s ease, transform .3s cubic-bezier(.2, .9, .25, 1); }
+.pl-fila:not(.deslizando) { transition: background .2s ease, opacity .25s ease, transform .3s var(--resorte); }
 .pl-fila::before {
   content: "✓"; position: absolute; left: -44px; top: 50%; transform: translateY(-50%) scale(.6);
   display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
@@ -2100,15 +2142,15 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 .rc-foco {
   position: fixed; border-radius: 18px; pointer-events: none;
   box-shadow: 0 0 0 200vmax rgba(3, 10, 36, .62), 0 0 0 2px rgba(252, 180, 0, .85), 0 0 28px 4px rgba(252, 180, 0, .35);
-  transition: left .45s cubic-bezier(.2, .85, .25, 1), top .45s cubic-bezier(.2, .85, .25, 1), width .45s cubic-bezier(.2, .85, .25, 1), height .45s cubic-bezier(.2, .85, .25, 1);
+  transition: left .45s var(--resorte), top .45s var(--resorte), width .45s var(--resorte), height .45s var(--resorte);
 }
 .rc-tarjeta {
   position: fixed; width: min(360px, calc(100vw - 24px)); padding: 18px 20px 16px; display: grid; gap: 8px;
   background: var(--vidrio-solido); border: 1px solid var(--borde-fuerte); border-radius: 20px;
   box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .7), var(--brillo);
-  transition: left .45s cubic-bezier(.2, .85, .25, 1), top .45s cubic-bezier(.2, .85, .25, 1);
+  transition: left .45s var(--resorte), top .45s var(--resorte);
 }
-.rc-tarjeta.rc-cambia > :not(.rc-pie) { animation: rc-texto .4s cubic-bezier(.2, .8, .2, 1) both; }
+.rc-tarjeta.rc-cambia > :not(.rc-pie) { animation: rc-texto .4s var(--salida) both; }
 @keyframes rc-texto { from { opacity: 0; transform: translateY(5px); } }
 .rc-cabecera { display: flex; align-items: center; gap: 10px; }
 .rc-marca svg { display: block; width: 30px; height: 30px; filter: drop-shadow(0 6px 14px rgba(47, 125, 246, .35)); }
@@ -2287,7 +2329,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 }
 .vista-previa[hidden] { display: none; }
 .vista-previa.visible { opacity: 1; animation: vp-entra .18s ease both; }
-@keyframes vp-entra { from { opacity: 0; transform: translateY(4px); } }
+@keyframes vp-entra { from { opacity: 0; transform: translateY(6px) scale(.97); filter: blur(4px); } }
 .vp-cabecera { display: flex; align-items: center; gap: 10px; }
 .vp-quien { display: grid; min-width: 0; }
 .vp-quien strong { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2323,7 +2365,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 .boton-avisame {
   position: fixed; right: 18px; bottom: 18px; z-index: 65; padding: 10px 16px; border-radius: 99px; cursor: pointer;
   font: 650 13px var(--fuente); color: var(--texto); background: var(--vidrio-solido); border: 1px solid var(--borde-fuerte);
-  box-shadow: var(--sombra-chica); animation: avisame-entra .35s cubic-bezier(.2, .9, .25, 1.2) both;
+  box-shadow: var(--sombra-chica); animation: avisame-entra .35s var(--resorte) both;
 }
 .boton-avisame[hidden] { display: none; }
 .boton-avisame:hover { border-color: rgba(252, 180, 0, .6); }
@@ -2377,10 +2419,10 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
   display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #fff;
   background: var(--color, var(--campo)); text-shadow: 0 1px 2px rgba(0, 0, 0, .25); animation: dg-entra .3s ease both;
 }
-.dg-estado.estado-cambio { animation: estado-cambio .9s cubic-bezier(.2, .8, .2, 1); }
+.dg-estado.estado-cambio { animation: estado-cambio .9s var(--salida); }
 
 /* El alto acompaña al contenido. El margen negativo deja ver el aro de foco de las casillas. */
-.dg-alto { box-sizing: content-box; margin: -4px; padding: 4px; overflow: hidden; transition: height .34s cubic-bezier(.2, .8, .2, 1); }
+.dg-alto { box-sizing: content-box; margin: -4px; padding: 4px; overflow: hidden; transition: height .34s var(--salida); }
 .dg-formulario.gestion-cuerpo { margin-top: 0; }
 .dg-esqueleto { display: grid; gap: 12px; }
 .dg-esq-linea { width: 46%; height: 14px; }
@@ -2388,12 +2430,12 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 .dg-nota { margin: 0; font-size: 12.5px; min-height: 1em; }
 .dg-nota:empty { display: none; }
 
-.dg-llega > * { animation: dg-entra .32s cubic-bezier(.2, .8, .2, 1) both; }
-.dg-llega .gestion-casilla { animation: dg-entra .32s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--n, 0) * 45ms); }
+.dg-llega > * { animation: dg-entra .32s var(--salida) both; }
+.dg-llega .gestion-casilla { animation: dg-entra .32s var(--salida) both; animation-delay: calc(var(--n, 0) * 45ms); }
 .dg-llega .gestion-casilla:nth-child(2) { --n: 1; }
 .dg-llega .gestion-casilla:nth-child(3) { --n: 2; }
 .dg-llega .gestion-casilla:nth-child(4) { --n: 3; }
-@keyframes dg-entra { from { opacity: 0; transform: translateY(6px); } }
+@keyframes dg-entra { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
 
 .dg-sacudir { animation: dg-sacudir .4s cubic-bezier(.36, .07, .19, .97); }
 @keyframes dg-sacudir { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
@@ -2401,4 +2443,96 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 @media (prefers-reduced-motion: reduce) {
   .dg-alto { transition: none; }
   .dg-llega > *, .dg-llega .gestion-casilla, .dg-estado, .dg-sacudir, .dialogo-gestion::backdrop, .dialogo-gestion.cerrando::backdrop { animation: none; }
+}
+
+
+/* ==========================================================================
+   VIDRIO LÍQUIDO
+   El material de todas las superficies: una lámina de luz arriba a la izquierda sobre el
+   tinte, el canto encendido (--brillo, en las variables), y un reflejo suave que sigue al
+   mouse en las superficies chicas (app.js pone --lx/--ly y .con-luz; en las tablas no,
+   porque redibujar mil filas a cada movimiento sí costaría). Al abrir la página, el vidrio
+   se condensa: llega nítido y el desenfoque aparece mientras sube, y un reflejo lo cruza
+   una vez. Nada de esto se repite ni corre en reposo.
+   ========================================================================== */
+@property --luz { syntax: "<number>"; inherits: false; initial-value: 0; }
+.panel-busqueda, .grupo, .tarjeta, .tarjeta-login, .barra-resultados, .detalle, .asociado, .tablero {
+  background-image: radial-gradient(380px circle at var(--lx, 50%) var(--ly, 0%), rgba(var(--luz-color), calc(var(--luz) * .10)), transparent 62%), var(--lamina);
+  transition: --luz .45s ease;
+}
+.con-luz { --luz: 1; }
+.panel-busqueda { transition: --luz .45s ease, max-width .4s var(--salida); }
+.toast { background-image: var(--lamina); box-shadow: var(--sombra-chica), var(--brillo); }
+
+/* La barra de arriba: el mismo vidrio, con su canto de luz abajo. */
+.barra { box-shadow: inset 0 -1px 0 rgba(var(--luz-color), .05), 0 10px 30px -22px rgba(0, 0, 0, .55); }
+
+/* El botón principal, como una gota: brillo arriba y luz que rebota abajo. */
+.boton-principal {
+  box-shadow: 0 10px 28px -10px rgba(47, 125, 246, .85), inset 0 1px 0 rgba(255, 255, 255, .38),
+              inset 0 -6px 12px -6px rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+.boton-principal:hover {
+  box-shadow: 0 14px 34px -10px rgba(47, 125, 246, 1), inset 0 1px 0 rgba(255, 255, 255, .45),
+              inset 0 -6px 12px -6px rgba(255, 255, 255, .24), inset 0 0 0 1px rgba(255, 255, 255, .12);
+}
+
+/* Al abrir la página: el vidrio se condensa. */
+@keyframes vidrio-condensa {
+  from { opacity: 0; transform: translateY(16px) scale(.975);
+         -webkit-backdrop-filter: blur(0) saturate(100%); backdrop-filter: blur(0) saturate(100%); }
+  60%  { opacity: 1; }
+  to   { opacity: 1; transform: none; -webkit-backdrop-filter: var(--desenfoque); backdrop-filter: var(--desenfoque); }
+}
+@keyframes barra-condensa {
+  from { opacity: 0; transform: translateY(-100%);
+         -webkit-backdrop-filter: blur(0) saturate(100%); backdrop-filter: blur(0) saturate(100%); }
+  to   { opacity: 1; transform: none; -webkit-backdrop-filter: var(--desenfoque); backdrop-filter: var(--desenfoque); }
+}
+body:not(.pagina-login) > .barra { animation: barra-condensa .7s var(--resorte) both; }
+.panel-busqueda { animation: vidrio-condensa .9s .12s var(--resorte) both; }
+/* …y un reflejo lo cruza una sola vez, cuando ya está en su sitio. */
+.panel-busqueda::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(var(--luz-color), .16) 48%, rgba(var(--luz-color), .05) 54%, transparent 62%) no-repeat;
+  background-size: 260% 100%; background-position: 130% 0; opacity: 0;
+  animation: vidrio-reflejo 1.3s .85s cubic-bezier(.45, 0, .2, 1) both;
+}
+@keyframes vidrio-reflejo {
+  0% { opacity: 1; background-position: 130% 0; }
+  85% { opacity: 1; }
+  100% { opacity: 0; background-position: -30% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.pagina-login) > .barra, .panel-busqueda, .panel-busqueda::after { animation: none; }
+  .panel-busqueda, .grupo, .tarjeta, .tarjeta-login, .barra-resultados, .detalle, .asociado, .tablero { transition: none; }
+}
+/* Con «más contraste» en el sistema, el vidrio pasa a ser casi sólido. */
+@media (prefers-contrast: more) {
+  .panel-busqueda, .grupo, .tarjeta, .tarjeta-login, .barra-resultados, .detalle, .asociado, .tablero, .toast { background-image: none; }
+}
+
+/* ==========================================================================
+   TOQUES (vivos al tacto)
+   Lo que se puede tocar responde: las tarjetas se levantan un poco al pasar el mouse y
+   los botones se hunden y rebotan al presionarlos. Se usa translate/scale (propiedades
+   aparte de transform) porque las entradas con «both» fijan transform y lo pisarían.
+   ========================================================================== */
+.tarjeta-credito, .tarjeta, .tb-cifra-boton, .recientes button, .chip-fijado {
+  transition: translate .45s var(--resorte), box-shadow .3s ease, border-color .2s ease, background .18s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tarjeta-credito:hover { translate: 0 -3px; box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .6), var(--brillo); border-color: var(--borde-fuerte); }
+  .tarjeta:hover { translate: 0 -2px; box-shadow: var(--sombra), var(--brillo); }
+  .tb-cifra-boton:hover, .recientes button:hover, .chip-fijado:hover { translate: 0 -1px; }
+  .boton-principal:hover { translate: 0 -1px; }
+}
+.boton { transition: background .18s ease, border-color .18s ease, transform .12s ease, box-shadow .2s ease, color .18s ease, translate .4s var(--resorte), scale .4s var(--resorte); }
+.boton:active:not(:disabled) { transform: none; scale: .96; transition-duration: .18s, .18s, .12s, .2s, .18s, .08s, .08s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-credito, .tarjeta, .tb-cifra-boton, .recientes button, .chip-fijado, .boton { transition: none; }
+  .tarjeta-credito:hover, .tarjeta:hover, .tb-cifra-boton:hover, .recientes button:hover, .chip-fijado:hover, .boton-principal:hover { translate: none; }
+  .boton:active:not(:disabled) { scale: none; }
 }

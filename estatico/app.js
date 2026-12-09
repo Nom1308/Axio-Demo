@@ -82,11 +82,22 @@
     return nodo;
   }
 
+  // Si la red se cuelga (wifi que se cae a medias, un proxy que no contesta), la consulta
+  // no se queda esperando para siempre con «Buscando…»: a los 45 s (o opciones.tiempo) se
+  // corta y sale el aviso de siempre con «Reintentar». En la versión de navegador no hay
+  // red de por medio (responde el Python de la misma pestaña) y no se corta.
   async function api(url, opciones = {}) {
+    const { tiempo, ...resto } = opciones;
+    const limite = window.axioFetch ? 0 : (tiempo || 45000);
+    const control = limite && !resto.signal && typeof AbortController === "function" ? new AbortController() : null;
+    if (control) setTimeout(() => control.abort(), limite);
     const resp = await window.axioFetch(url, {
       credentials: "same-origin",
-      ...opciones,
-      headers: { "X-CSRF-Token": CSRF, ...(opciones.headers || {}) },
+      ...resto,
+      ...(control ? { signal: control.signal } : {}),
+      headers: { "X-CSRF-Token": CSRF, ...(resto.headers || {}) },
+    }).catch((e) => {
+      throw control && control.signal.aborted ? new Error("Se agotó el tiempo de espera: el servidor no respondió.") : e;
     });
     if (resp.status === 401) {
       window.location.href = "/login";
@@ -258,6 +269,11 @@
   // sistema no se hace ninguno. Tampoco al repintar por una sincronización (quieto, ver
   // «sincronizar con la Matriz»): lo que cambia de color no debe notarse como una carga.
   let quieto = false;
+  // La curva de «resorte» de estilos.css (--resorte), para lo que se anima desde aquí: llega
+  // con un rebote apenas visible. Sin linear() en el navegador, una curva parecida.
+  const RESORTE = window.CSS && CSS.supports && CSS.supports("animation-timing-function", "linear(0, 1)")
+    ? "linear(0, 0.042, 0.142, 0.271, 0.408, 0.54, 0.658, 0.758, 0.839, 0.903, 0.95, 0.983, 1.006, 1.019, 1.026, 1.028, 1.028, 1.025, 1.021, 1.018, 1.014, 1.01, 1.007, 1.005, 1.003, 1.002, 1.001, 1, 1, 0.999, 0.999, 0.999, 1)"
+    : "cubic-bezier(.3, 1.25, .5, 1)";
   const sinMovimiento = () => quieto || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Una cifra como "$ 15,328,095" o "$ 17,333,333.33" sube desde cero hasta su valor.
@@ -337,6 +353,35 @@
     tarjeta.style.setProperty("--mx", `${ev.clientX - r.left}px`);
     tarjeta.style.setProperty("--my", `${ev.clientY - r.top}px`);
   }, { passive: true });
+
+  // Vidrio líquido: un reflejo suave sigue al mouse sobre las superficies chicas (ver
+  // «VIDRIO LÍQUIDO» en estilos.css). Las tablas de resultados no: redibujarlas a cada
+  // movimiento sí costaría. Un cálculo por cuadro, como mucho.
+  const SUPERFICIES_LUZ = ".panel-busqueda, .asociado, .barra-resultados, .tablero, .tarjeta";
+  let superficieLuz = null, luzPendiente = null;
+  const conMouseLuz = window.matchMedia("(hover: hover) and (pointer: fine)");
+  document.addEventListener("pointermove", (ev) => {
+    if (!conMouseLuz.matches || sinMovimiento() || !ev.target.closest) return;
+    const sup = ev.target.closest(SUPERFICIES_LUZ);
+    if (sup !== superficieLuz) {
+      if (superficieLuz) superficieLuz.classList.remove("con-luz");
+      superficieLuz = sup;
+      if (sup) sup.classList.add("con-luz");
+    }
+    if (!sup) return;
+    if (!luzPendiente) requestAnimationFrame(() => {
+      const { sup: s, x, y } = luzPendiente;
+      luzPendiente = null;
+      const r = s.getBoundingClientRect();
+      s.style.setProperty("--lx", `${Math.round(x - r.left)}px`);
+      s.style.setProperty("--ly", `${Math.round(y - r.top)}px`);
+    });
+    luzPendiente = { sup, x: ev.clientX, y: ev.clientY };
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => {
+    if (superficieLuz) superficieLuz.classList.remove("con-luz");
+    superficieLuz = null;
+  });
 
   // ------------------------------------------------------------------ logo de la barra
   // Mientras se descargan las hojas, los tres puntos dorados del logo se encienden a medida
@@ -442,15 +487,29 @@
   let temporizadorEntrada = null;
 
   // ------------------------------------------------------------------ estado de fuentes
+  // Un fallo suelto de red mientras cargan las hojas no deja el sondeo detenido (el logo
+  // a medio encender y las búsquedas en espera para siempre): se vuelve a preguntar, cada
+  // vez con un poco más de calma (2, 4, 8… hasta 30 s).
+  let fallosEstado = 0;
   async function cargarEstado() {
     try {
       const { datos } = await apiJson("/api/estado");
+      fallosEstado = 0;
       pintarEstado(datos);
       return datos;
     } catch (e) {
+      fallosEstado++;
+      if (!ultimoEstado || ultimoEstado.cargando || alTerminarCarga || alCompletarCarga) {
+        clearTimeout(sondeo);
+        sondeo = setTimeout(cargarEstado, Math.min(30000, 1000 * 2 ** fallosEstado));
+      }
       return null;
     }
   }
+
+  // Sin red: un aviso claro en vez de errores sueltos; al volver, todo se pone al día solo.
+  window.addEventListener("offline", () => toast("Sin conexión a la red. Axio se pondrá al día cuando vuelva."));
+  window.addEventListener("online", () => { toast("Conexión de vuelta."); fallosEstado = 0; cargarEstado(); });
 
   function pintarEstado(est) {
     ultimoEstado = est;
@@ -604,6 +663,7 @@
   }
 
   // ------------------------------------------------------------------ búsqueda
+  let turnoBusqueda = 0;
   async function buscar() {
     const termino = campo.value.trim();
     if (!termino) { campo.focus(); return; }
@@ -612,6 +672,9 @@
     btnBuscar.textContent = "Buscando…";
     estadoBusqueda.className = "estado-busqueda";
     estadoBusqueda.textContent = "Buscando…";
+    // Si se lanza otra búsqueda antes de que llegue esta (un reciente, una sugerencia, la
+    // lista), la respuesta vieja se descarta: no puede pintarse encima de la nueva.
+    const turno = ++turnoBusqueda;
     const pedido = apiJson("/api/buscar?q=" + encodeURIComponent(termino));
     pedido.catch(() => {});   // el error se atiende abajo, después de la transición
     // La primera búsqueda: la portada se retira y el buscador sube a su lugar arriba,
@@ -626,11 +689,12 @@
       const salto = antes - panel.getBoundingClientRect().top;
       if (Math.abs(salto) > 2) {
         panel.animate([{ transform: `translateY(${salto}px)` }, { transform: "none" }],
-          { duration: 520, easing: "cubic-bezier(.2, .85, .25, 1)" });
+          { duration: 520, easing: RESORTE });
       }
     }
     try {
       const { status, datos } = await pedido;
+      if (turno !== turnoBusqueda) return;
       quitarEsqueleto();
       if (status === 202) {
         estadoBusqueda.textContent = "⏳ " + datos.mensaje + " La búsqueda se hará sola cuando terminen de cargar.";
@@ -655,6 +719,7 @@
       }
       cargarEstado();
     } catch (e) {
+      if (turno !== turnoBusqueda) return;
       quitarEsqueleto();
       estadoBusqueda.className = "estado-busqueda";
       estadoBusqueda.textContent = "";
@@ -663,8 +728,10 @@
       contenedor.replaceChildren(avisoError(e, () => { if (campo.value.trim() === termino) buscar(); else contenedor.replaceChildren(); }));
       anunciar(explicarError(e).titulo);
     } finally {
-      btnBuscar.disabled = false;
-      btnBuscar.textContent = "Buscar";
+      if (turno === turnoBusqueda) {
+        btnBuscar.disabled = false;
+        btnBuscar.textContent = "Buscar";
+      }
     }
   }
 
@@ -838,7 +905,7 @@
   function filaResultado(g, f, indicesCols, conEstado, n) {
     const coinciden = new Set(f.m);
     // La fila entera va del color de su estado de pago, igual que en la Matriz_Nube.
-    const tr = el("tr", { class: f.e ? "fila-" + f.e : null, tabindex: "0", style: n < 40 ? `--i:${n}` : null, onclick: (ev) => abrirDetalle(f.i, ev.currentTarget), onkeydown: (ev) => { if (ev.key === "Enter") abrirDetalle(f.i, ev.currentTarget); } });
+    const tr = el("tr", { class: f.e ? "fila-" + f.e : null, tabindex: "0", style: n < 24 ? `--i:${n}` : null, onclick: (ev) => abrirDetalle(f.i, ev.currentTarget), onkeydown: (ev) => { if (ev.key === "Enter") abrirDetalle(f.i, ev.currentTarget); } });
     tr.fila = f;
     tr.columnas = g.columnas;   // para hallar la cédula de la fila (clic derecho, vista previa)
     tr.fuente = g.fuente;       // las de Extractos son pagos: se pueden gestionar en la Matriz
@@ -862,7 +929,7 @@
     const boton = $("#btn-exportar");
     boton.disabled = true;
     try {
-      const resp = await api("/api/exportar/" + encodeURIComponent(busqueda.id));
+      const resp = await api("/api/exportar/" + encodeURIComponent(busqueda.id), { tiempo: 180000 });
       if (!resp.ok) {
         let msg = `Error ${resp.status}`;
         try { msg = (await resp.json()).error || msg; } catch (_) { /* nada */ }
@@ -895,7 +962,7 @@
   // cerrarla hace el camino inverso. Se anima la ventana de verdad (no una foto de la
   // página), así el fondo desenfocado y el contenido nunca parpadean.
   let origenDetalle = null;
-  const MS_ABRIR = 420, MS_CERRAR = 300;
+  const MS_ABRIR = 480, MS_CERRAR = 300;
 
   function enPantalla(n) {
     if (!n || !n.isConnected) return false;
@@ -921,7 +988,7 @@
     dialogo.animate([
       { transform: haciaOrigen(origen), borderRadius: "14px", opacity: .5 },
       { transform: "none", borderRadius: "24px", opacity: 1 },
-    ], { duration: MS_ABRIR, easing: "cubic-bezier(.2, .85, .25, 1)" });
+    ], { duration: MS_ABRIR, easing: RESORTE });
     setTimeout(() => dialogo.classList.remove("creciendo"), MS_ABRIR * .55);
   }
 
@@ -946,9 +1013,12 @@
 
   // Primero los datos y después la ventana, que llega ya llena (sin «Cargando…» que se
   // cambia por el contenido). Si tardan más de un cuarto de segundo, se abre con «Cargando…».
+  // Dos clics seguidos en filas distintas: solo se pinta el último detalle pedido.
+  let turnoDetalle = 0;
   async function abrirDetalleDe(url, origen) {
+    const turno = ++turnoDetalle;
     const pedido = apiJson(url).then((r) => ({ datos: r.datos }), (error) => ({ error }));
-    const pintar = (r) => (r.error
+    const pintar = (r) => turno !== turnoDetalle ? null : (r.error
       ? cuerpoDetalle.replaceChildren(avisoError(r.error, () => abrirDetalleDe(url, origen)))
       : pintarDetalle(r.datos));
     if (dialogo.open && !dialogo.classList.contains("cerrando")) {
@@ -957,6 +1027,7 @@
       return;
     }
     const pronto = await Promise.race([pedido, new Promise((r) => setTimeout(() => r(null), 250))]);
+    if (turno !== turnoDetalle) return;   // ya se pidió otro: ese abre la ventana
     if (pronto) {
       pintar(pronto);
       mostrarDialogo(origen);
@@ -2574,7 +2645,7 @@
     boton.disabled = true;
     boton.textContent = "Exportando…";
     try {
-      const resp = await api(urlTabla("/api/tabla/exportar"));
+      const resp = await api(urlTabla("/api/tabla/exportar"), { tiempo: 180000 });
       if (!resp.ok) {
         let msg = `Error ${resp.status}`;
         try { msg = (await resp.json()).error || msg; } catch (_) { /* nada */ }
@@ -3013,9 +3084,15 @@
     buscar();
   }
 
+  // El borde de luz del buscador gira mientras se escribe y un momento después (estilos.css).
+  const panelBusqueda = $(".panel-busqueda");
+  let temporizadorEscribiendo = null;
   campo.addEventListener("input", () => {
     clearTimeout(temporizadorSugerencias);
     temporizadorSugerencias = setTimeout(pedirSugerencias, 130);
+    panelBusqueda.classList.add("escribiendo");
+    clearTimeout(temporizadorEscribiendo);
+    temporizadorEscribiendo = setTimeout(() => panelBusqueda.classList.remove("escribiendo"), 1800);
   });
   campo.addEventListener("keydown", (ev) => {
     if (listaSugerencias.hidden) return;
@@ -5256,7 +5333,7 @@
       crecer = dialogoGestion.animate([
         { transform: haciaOrigen(g.origen, dialogoGestion), borderRadius: "14px", opacity: .35 },
         { transform: "none", borderRadius: "24px", opacity: 1 },
-      ], { duration: 360, easing: "cubic-bezier(.2, .85, .25, 1)" }).finished.catch(() => {});
+      ], { duration: 360, easing: RESORTE }).finished.catch(() => {});
     }
 
     let inicial = true;
