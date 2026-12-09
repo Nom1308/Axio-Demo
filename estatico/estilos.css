@@ -357,9 +357,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
 }
 .barra-derecha { display: flex; align-items: center; gap: 10px; position: relative; }
 .barra-derecha form { margin: 0; }
-.boton-velo { display: inline-flex; align-items: center; gap: 6px; }
-.boton-velo svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-width: 640px) { .boton-velo-texto { display: none; } }
 
 /* Velo de privacidad (Ctrl+Shift+H): todo desenfocado, la sesión sigue abierta. */
 .velo-privacidad {
@@ -2300,16 +2297,16 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 .ag-resueltos summary { cursor: pointer; font-size: 12.5px; font-weight: 650; color: var(--texto-2); padding: 4px 0; }
 .ag-resueltos[open] summary { margin-bottom: 4px; }
 
-/* ---------- botón de la agenda en la barra ---------- */
-.boton-agenda { position: relative; display: inline-flex; align-items: center; gap: 6px; }
-.ba-icono { font-size: 15px; line-height: 1; }
+/* ---------- número de la agenda (en la cuenta y en su menú) ---------- */
 .ba-cuenta {
   display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px;
   font-size: 11px; font-weight: 800; color: #1a1200; background: var(--dorado); box-shadow: 0 0 0 2px var(--fondo);
   font-variant-numeric: tabular-nums;
 }
 .ba-cuenta[hidden] { display: none; }
-@media (max-width: 640px) { .boton-agenda .ba-cuenta { position: absolute; top: 0; right: -2px; } }
+.usuario { position: relative; }
+.cuenta-usuario { position: absolute; top: -3px; left: 22px; min-width: 17px; height: 17px; font-size: 10px; padding: 0 4px; pointer-events: none; }
+.menu-atajos .ba-cuenta { margin-left: 5px; min-width: 17px; height: 17px; font-size: 10px; }
 
 /* ---------- modo llamada: lo que el equipo ya sabe ---------- */
 .ll-equipo { display: grid; gap: 5px; }

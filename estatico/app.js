@@ -45,6 +45,7 @@
   const barraResultados = $("#barra-resultados");
   const zonaAsociado = $("#asociado-zona");
   const zonaUsuario = $(".usuario");
+  let urgentesAgenda = 0;   // promesas mías de hoy o vencidas (el número dorado de la cuenta)
   const filtro = $("#filtro");
   const ocultarVacias = $("#ocultar-vacias");
   const dialogo = $("#detalle");
@@ -2965,7 +2966,10 @@
       opcionPortapapeles(),
       el("div", { class: "menu-pie menu-atajos" },
         el("button", { class: "boton boton-chico", type: "button", text: "🗓 Tu día", onclick: () => { abrirMenu(false); mostrarTuDia(); } }),
-        el("button", { class: "boton boton-chico", type: "button", text: "🤝 Agenda", onclick: () => { abrirMenu(false); mostrarAgenda(); } }),
+        el("button", { class: "boton boton-chico", type: "button", title: "Agenda de compromisos (tecla A)", onclick: () => { abrirMenu(false); mostrarAgenda(); } },
+          "🤝 Agenda", urgentesAgenda ? el("span", { class: "ba-cuenta", text: urgentesAgenda > 99 ? "99+" : String(urgentesAgenda) }) : null),
+        el("button", { class: "boton boton-chico", type: "button", text: "◌ Ocultar", title: "Tapar la pantalla sin cerrar la sesión (Ctrl+Shift+H)",
+          onclick: () => { abrirMenu(false); mostrarVelo(); } }),
         el("button", { class: "boton boton-chico", type: "button", text: "⌨ Atajos", onclick: () => { abrirMenu(false); mostrarAtajos(); } }),
 
         ES_ADMIN ? el("button", { class: "boton boton-chico", type: "button", text: "↻ Refrescar datos", disabled: Boolean(est.cargando),
@@ -4480,21 +4484,6 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarVelo(); });
   }
 
-  // El botón del ojo, en la barra de arriba, junto al nombre de la persona.
-  const ojoTachado = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  ojoTachado.setAttribute("viewBox", "0 0 24 24");
-  ojoTachado.setAttribute("aria-hidden", "true");
-  for (const d of ["M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94", "M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19",
-    "M14.12 14.12a3 3 0 1 1-4.24-4.24", "M1 1l22 22"]) {
-    const trazo = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    trazo.setAttribute("d", d);
-    ojoTachado.append(trazo);
-  }
-  if (zonaUsuario) {
-    zonaUsuario.before(el("button", { class: "boton boton-texto boton-velo", type: "button", title: "Ocultar la pantalla (Ctrl+Shift+H)",
-      "aria-label": "Ocultar la pantalla", onclick: mostrarVelo }, ojoTachado, el("span", { class: "boton-velo-texto", text: "Ocultar" })));
-  }
-
   // ------------------------------------------------------------------ celebración
   // Al terminar algo grande (la lista de trabajo completa): chispas doradas suben desde donde
   // se trabajó y se juntan en los tres puntos del logo, que destellan; abajo, un cartel corto.
@@ -4681,10 +4670,10 @@
       texto: "Aquí quedan las últimas que hiciste. «Buscar varias cédulas» (tecla V) arma una lista de trabajo para ir de una en una y marcar las gestionadas." },
     { sel: "#fuentes", video: "tablero", titulo: "Siempre al día con la Matriz",
       texto: "El punto verde dice que los Extractos siguen a la Matriz. «Tablero» muestra la cartera por estado, mes y distrito; «Ver todos los pagos», los Extractos completos." },
-    { sel: ".boton-agenda", video: "notas", titulo: "Promesas, notas e historial",
-      texto: "La agenda del equipo (tecla A): promesas de hoy, vencidas y próximas. En cada ficha, «⋯» guarda las notas, los compromisos y «Qué se hizo»; la burbuja dorada avisa." },
+    { sel: ".usuario", video: "notas", titulo: "Promesas, notas e historial",
+      texto: "En tu cuenta está la agenda del equipo (tecla A); el número dorado dice cuántas promesas tuyas vencen hoy o ya vencieron. En cada ficha, «⋯» guarda las notas y «Qué se hizo»." },
     { sel: ".usuario", video: "paleta", titulo: "Tu cuenta y tus atajos",
-      texto: "Tema, letra, «Tu día» (D) y el resumen de la semana (R). Ctrl+K hace todo con el teclado y «Ocultar» tapa la pantalla. Los videos de todo quedan en «¿Cómo funciona Axio?», aquí." },
+      texto: "Tema, letra, «Tu día» (D), «Ocultar» (Ctrl+Shift+H) y el resumen de la semana (R). Ctrl+K hace todo con el teclado. Los videos de todo quedan en «¿Cómo funciona Axio?», aquí." },
   ];
   const dialogoRecorrido = el("dialog", { class: "recorrido", "aria-labelledby": "rc-titulo", "aria-describedby": "rc-texto" });
   document.body.append(dialogoRecorrido);
@@ -5229,19 +5218,18 @@
         el("button", { class: "boton boton-chico", type: "button", text: "↻ Actualizar", onclick: () => cargarAgenda() })));
   }
 
-  // ---- el botón de la barra, con cuántas vencen hoy o ya vencieron (las mías)
-  const cuentaAgenda = el("span", { class: "ba-cuenta", hidden: true });
-  const botonAgenda = el("button", { class: "boton boton-texto boton-agenda", type: "button", title: "Agenda de compromisos (tecla A)",
-    "aria-label": "Agenda de compromisos", onclick: () => mostrarAgenda() },
-  el("span", { class: "ba-icono", "aria-hidden": "true", text: "🤝" }), el("span", { class: "boton-velo-texto", text: "Agenda" }), cuentaAgenda);
-  (document.querySelector(".boton-velo") || zonaUsuario).before(botonAgenda);
+  // ---- cuántas vencen hoy o ya vencieron (las mías): un número dorado en la cuenta, y en
+  // el menú, en «Agenda» (la agenda se abre desde ahí, con la tecla A o con Ctrl+K).
+  const cuentaAgenda = el("span", { class: "ba-cuenta cuenta-usuario", hidden: true, "aria-hidden": "true" });
+  if (zonaUsuario) zonaUsuario.append(cuentaAgenda);
 
   const urgentesMias = () => agenda.compromisos.filter((c) => c.autor === agenda.yo && c.estado === "pendiente" && ["vencida", "hoy"].includes(estadoCompromiso(c)));
   function pintarBotonAgenda() {
     const n = urgentesMias().length;
     cuentaAgenda.hidden = !n;
     cuentaAgenda.textContent = n > 99 ? "99+" : String(n);
-    botonAgenda.setAttribute("aria-label", n ? `Agenda de compromisos: ${plural(n, "pendiente para hoy o vencido", "pendientes para hoy o vencidos")}` : "Agenda de compromisos");
+    cuentaAgenda.title = n ? `Agenda: ${plural(n, "promesa para hoy o vencida", "promesas para hoy o vencidas")}` : "";
+    if (n !== urgentesAgenda) { urgentesAgenda = n; if (!menu.hidden) pintarMenu(); }
   }
 
   // ---- al entrar: «hoy vencen 3 promesas», una vez al día por pestaña
