@@ -963,7 +963,7 @@
   // cerrarla hace el camino inverso. Se anima la ventana de verdad (no una foto de la
   // página), así el fondo desenfocado y el contenido nunca parpadean.
   let origenDetalle = null;
-  const MS_ABRIR = 480, MS_CERRAR = 300;
+  const MS_ABRIR = 520, MS_CERRAR = 230;
 
   function enPantalla(n) {
     if (!n || !n.isConnected) return false;
@@ -971,10 +971,31 @@
     return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
   }
 
-  // Lo que hay que mover para que la ventana quede encima del elemento de origen.
-  function haciaOrigen(origen, ventana = dialogo) {
+  // Lo que hay que mover para que la ventana quede centrada sobre el elemento de origen.
+  // La escala es pareja (nunca aplasta la ventana ni sus esquinas) y moderada: la ventana
+  // sale de la fila ya con su forma, como una lámina que sube, en vez de estirarse.
+  function haciaOrigen(origen, ventana = dialogo, cerca = 1) {
     const o = origen.getBoundingClientRect(), f = ventana.getBoundingClientRect();
-    return `translate(${o.left - f.left}px, ${o.top - f.top}px) scale(${Math.max(.05, o.width / f.width)}, ${Math.max(.05, o.height / f.height)})`;
+    const dx = (o.left + o.width / 2) - (f.left + f.width / 2);
+    const dy = (o.top + o.height / 2) - (f.top + f.height / 2);
+    const escala = Math.min(.92, Math.max(.7, o.width / f.width));
+    return `translate(${Math.round(dx * cerca)}px, ${Math.round(dy * cerca)}px) scale(${escala})`;
+  }
+  // Curvas de las ventanas: llegan rápido y frenan largo (sin rebote, que con el
+  // desplazamiento se nota como un tambaleo); se van acelerando.
+  const LLEGA = "cubic-bezier(.16, 1, .3, 1)", SE_VA = "cubic-bezier(.5, 0, .75, 0)";
+
+  // Crece desde el origen: el movimiento y la opacidad van por separado (la opacidad
+  // termina antes), las dos en el compositor (solo transform y opacity).
+  function crecerDesde(ventana, origen, ms) {
+    const desde = haciaOrigen(origen, ventana, .85);
+    ventana.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * .45, easing: "ease-out", fill: "backwards" });
+    return ventana.animate([{ transform: desde }, { transform: "none" }], { duration: ms, easing: LLEGA });
+  }
+  function encogerHacia(ventana, origen, ms) {
+    const hacia = enPantalla(origen) ? haciaOrigen(origen, ventana, .6) : "translateY(12px) scale(.96)";
+    return ventana.animate([{ transform: "none", opacity: 1 }, { transform: hacia, opacity: 0 }],
+      { duration: ms, easing: SE_VA, fill: "forwards" });
   }
 
   function mostrarDialogo(origen) {
@@ -986,11 +1007,8 @@
     dialogo.scrollTop = 0;
     if (!desdeOrigen) return;
     dialogo.classList.add("creciendo");   // el contenido espera, invisible
-    dialogo.animate([
-      { transform: haciaOrigen(origen), borderRadius: "14px", opacity: .5 },
-      { transform: "none", borderRadius: "24px", opacity: 1 },
-    ], { duration: MS_ABRIR, easing: RESORTE });
-    setTimeout(() => dialogo.classList.remove("creciendo"), MS_ABRIR * .55);
+    crecerDesde(dialogo, origen, MS_ABRIR);
+    setTimeout(() => dialogo.classList.remove("creciendo"), MS_ABRIR * .3);
   }
 
   function cerrarDetalle() {
@@ -999,10 +1017,7 @@
     origenDetalle = null;
     if (sinMovimiento() || !dialogo.animate) { dialogo.close(); return; }
     dialogo.classList.add("cerrando");   // el contenido se apaga y el fondo se aclara
-    const final = enPantalla(origen)
-      ? [{ transform: "none", opacity: 1 }, { transform: haciaOrigen(origen), borderRadius: "14px", opacity: 0 }]
-      : [{ transform: "none", opacity: 1 }, { transform: "translateY(10px) scale(.97)", opacity: 0 }];
-    const a = dialogo.animate(final, { duration: MS_CERRAR, easing: "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });
+    const a = encogerHacia(dialogo, origen, MS_CERRAR);
     const terminar = () => {
       if (!dialogo.classList.contains("cerrando")) return;
       dialogo.close();
@@ -5331,10 +5346,7 @@
     dialogoGestion.classList.toggle("desde-origen", desdeOrigen);
     if (!dialogoGestion.open) dialogoGestion.showModal();
     if (desdeOrigen) {
-      crecer = dialogoGestion.animate([
-        { transform: haciaOrigen(g.origen, dialogoGestion), borderRadius: "14px", opacity: .35 },
-        { transform: "none", borderRadius: "24px", opacity: 1 },
-      ], { duration: 360, easing: RESORTE }).finished.catch(() => {});
+      crecer = crecerDesde(dialogoGestion, g.origen, 420).finished.catch(() => {});
     }
 
     let inicial = true;
@@ -5390,10 +5402,7 @@
     };
     if (seguido || sinMovimiento() || !dialogoGestion.animate) { terminar(); return; }
     dialogoGestion.classList.add("cerrando");
-    const final = enPantalla(origen)
-      ? [{ transform: "none", opacity: 1 }, { transform: haciaOrigen(origen, dialogoGestion), borderRadius: "14px", opacity: 0 }]
-      : [{ transform: "none", opacity: 1 }, { transform: "translateY(10px) scale(.97)", opacity: 0 }];
-    dialogoGestion.animate(final, { duration: 260, easing: "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" }).finished.then(terminar, terminar);
+    encogerHacia(dialogoGestion, origen, 220).finished.then(terminar, terminar);
   }
 
   document.addEventListener("contextmenu", (ev) => {

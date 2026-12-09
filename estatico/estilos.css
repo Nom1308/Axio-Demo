@@ -314,7 +314,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
 .pagina-login { display: grid; place-items: center; padding: 24px 16px; }
 .tarjeta-login {
   width: 100%; max-width: 410px; border-radius: 26px; padding: 40px 34px 28px;
-  background: var(--vidrio-alto); animation: aparecer .6s var(--salida) both;
+  background: var(--vidrio-alto); animation: aparecer-velado .6s var(--salida) both;
 }
 .login-marca { text-align: center; margin-bottom: 26px; }
 .login-marca .logo { margin: 0 auto 18px; display: block; }
@@ -333,9 +333,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 10V7a6 6 0 1112 0v3h1a1 1 0 011 1v10a1 1 0 01-1 1H5a1 1 0 01-1-1V11a1 1 0 011-1h1zm2 0h8V7a4 4 0 10-8 0v3z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* Sin «filter» en el final: así, al terminar, manda el filtro propio del elemento (p. ej. el
-   modo enfoque del tablero) y no un «none» fijado por la animación. */
-@keyframes aparecer { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(calc(4px * var(--velo, 1))); } to { opacity: 1; transform: none; } }
+/* Lo que entra mientras se usa la página (resultados, tarjetas, la línea de tiempo, el
+   tablero…) sube y se aclara sin desenfoque: desenfocar varias piezas de vidrio a la vez
+   obliga a repintarlas en cada cuadro y la entrada se siente a saltos. Solo transform y
+   opacity, que el navegador mueve sin repintar. */
+@keyframes aparecer { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+/* Al llegar a la página (login, portada), una sola vez: sube saliendo de un velo.
+   Sin «filter» en el final: al terminar manda el filtro propio del elemento. */
+@keyframes aparecer-velado { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(calc(4px * var(--velo, 1))); } to { opacity: 1; transform: none; } }
 /* Las tablas grandes entran sin desenfoque: desenfocar mil filas en cada cuadro sí pesa. */
 @keyframes aparecer-limpio { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
 
@@ -448,7 +453,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
    ========================================================================== */
 .contenido { max-width: 1560px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) clamp(16px, 3vw, 36px) 64px; }
 
-.portada { text-align: center; margin: clamp(12px, 6vh, 64px) auto 30px; max-width: 760px; animation: aparecer .7s var(--salida) both; }
+.portada { text-align: center; margin: clamp(12px, 6vh, 64px) auto 30px; max-width: 760px; animation: aparecer-velado .7s var(--salida) both; }
 .portada h1 {
   margin: 0; font-family: var(--fuente-titulo); font-weight: 700;
   font-size: clamp(30px, 5vw, 52px); line-height: 1.08; letter-spacing: -.04em;
@@ -461,7 +466,7 @@ body:has(#barra-resultados:not([hidden])) .portada { display: none; }
   max-width: 920px; margin: 0 auto; padding: 10px; border-radius: 24px;
   background: var(--vidrio-alto);
   transition: max-width .4s var(--salida);
-  animation: aparecer .7s .08s var(--salida) both;
+  animation: aparecer-velado .7s .08s var(--salida) both;
 }
 body:has(#barra-resultados:not([hidden])) .panel-busqueda { max-width: 100%; }
 
@@ -724,9 +729,11 @@ tbody tr.fila-referencia_erronea td:first-child { box-shadow: inset 4px 0 0 #DB2
   background: var(--vidrio-alto); border-color: var(--borde-fuerte);
   box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .75), var(--brillo);
 }
-.detalle[open] { animation: aparecer-modal .32s var(--resorte) both; }
+.detalle[open] { animation: aparecer-modal .42s var(--salida) both; }
 .detalle::backdrop { background: rgba(3, 10, 36, .55); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
-@keyframes aparecer-modal { from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(calc(8px * var(--velo, 1))); } to { opacity: 1; transform: none; } }
+/* Sin desenfoque en la entrada: en una ventana de vidrio, animar un filtro obliga a
+   repintarla entera en cada cuadro. Solo transform y opacity, que van en el compositor. */
+@keyframes aparecer-modal { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
 
 .detalle-cabecera {
   position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center;
@@ -918,7 +925,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
 
 /* El detalle se arma por partes al abrirse: un ascenso corto y suave. */
 .detalle[open] .detalle-cuerpo > * { animation: aparecer-suave .35s var(--salida) both; }
-@keyframes aparecer-suave { from { opacity: 0; transform: translateY(6px); filter: blur(calc(3px * var(--velo, 1))); } }
+@keyframes aparecer-suave { from { opacity: 0; transform: translateY(6px); } }
 .detalle[open] .detalle-cuerpo > :nth-child(2) { animation-delay: .04s; }
 .detalle[open] .detalle-cuerpo > :nth-child(3) { animation-delay: .08s; }
 .detalle[open] .detalle-cuerpo > :nth-child(4) { animation-delay: .12s; }
@@ -945,7 +952,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .6), var(--brillo);
   -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
 }
-.tabla-completa:not([hidden]) { display: flex; flex-direction: column; animation: aparecer-limpio .32s var(--resorte) both; }
+.tabla-completa:not([hidden]) { display: flex; flex-direction: column; animation: aparecer-limpio .42s var(--salida) both; }
 
 .tc-barra {
   flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px 22px;
@@ -1016,7 +1023,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra);
   animation: tc-menu-entra .18s var(--resorte) both;
 }
-@keyframes tc-menu-entra { from { opacity: 0; transform: translateY(-6px) scale(.97); filter: blur(calc(4px * var(--velo, 1))); } }
+@keyframes tc-menu-entra { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 .tc-menu-titulo { font-size: 12px; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: .06em; overflow-wrap: anywhere; }
 .tc-menu-orden { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--borde); }
 .tc-orden {
@@ -1064,7 +1071,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .6), var(--brillo);
   -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
 }
-.tablero:not([hidden]) { animation: aparecer .32s var(--resorte) both; }
+.tablero:not([hidden]) { animation: aparecer .42s var(--salida) both; }
 .tb-barra {
   display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px 22px;
   border-bottom: 1px solid var(--borde); background: var(--vidrio-solido);
@@ -1420,9 +1427,9 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
   transform: translateX(-110%); animation: le-reflejo 1.1s 1.6s cubic-bezier(.4, 0, .2, 1) both;
 }
 @keyframes le-reflejo { to { transform: translateX(110%); } }
-.pagina-login .login-marca h1 { animation: aparecer .6s .45s var(--salida) both; }
-.pagina-login .login-marca .subtitulo { animation: aparecer .6s .6s var(--salida) both; }
-.pagina-login .tarjeta-login > :not(.login-marca) { animation: aparecer .6s .8s var(--salida) both; }
+.pagina-login .login-marca h1 { animation: aparecer-velado .6s .45s var(--salida) both; }
+.pagina-login .login-marca .subtitulo { animation: aparecer-velado .6s .6s var(--salida) both; }
+.pagina-login .tarjeta-login > :not(.login-marca) { animation: aparecer-velado .6s .8s var(--salida) both; }
 .pagina-login .aurora { animation: aurora-entra 1.6s ease-out both; }
 @keyframes aurora-entra { from { opacity: 0; } }
 
@@ -1487,7 +1494,7 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 .saludo {
   display: inline-flex; align-items: center; gap: 12px; margin: 0 auto 18px; padding: 6px 18px 6px 6px; border-radius: 99px;
   background: var(--vidrio); border: 1px solid var(--borde); box-shadow: var(--brillo); text-align: left;
-  animation: aparecer .6s var(--salida) both;
+  animation: aparecer-velado .6s var(--salida) both;
 }
 .saludo-avatar { width: 38px; height: 38px; font-size: 15px; }
 .saludo-texto { display: grid; line-height: 1.25; }
@@ -1611,20 +1618,22 @@ kbd {
 /* ---------- la ventana del detalle crece desde la fila (app.js, mostrarDialogo) ---------- */
 /* La animación la hace app.js; aquí: sin la entrada de siempre, y el contenido invisible
    mientras la ventana crece (aparece suave cuando ya está en su sitio) o se cierra. */
-.detalle.desde-origen[open] { animation: none; transform-origin: 0 0; }
-.detalle.cerrando { transform-origin: 0 0; pointer-events: none; }
-.detalle-cabecera, .detalle-cuerpo { transition: opacity .3s ease, transform .35s var(--salida); }
-.detalle.creciendo .detalle-cabecera, .detalle.creciendo .detalle-cuerpo { opacity: 0; transform: translateY(6px); transition: none; }
+.detalle.desde-origen[open] { animation: none; }
+.detalle.cerrando { pointer-events: none; }
+.detalle-cabecera, .detalle-cuerpo { transition: opacity .32s ease, transform .45s var(--salida); }
+.detalle.creciendo .detalle-cabecera, .detalle.creciendo .detalle-cuerpo { opacity: 0; transform: translateY(8px); transition: none; }
 /* Desde una fila, el contenido entra de una vez (sin la cascada de piezas). */
 .detalle.desde-origen .detalle-cuerpo > * { animation: none; }
 .detalle.cerrando .detalle-cabecera, .detalle.cerrando .detalle-cuerpo { opacity: 0; transition: opacity .12s ease; }
 
 /* El fondo detrás de una ventana se oscurece y se desenfoca poco a poco (y al cerrar,
-   al revés), en vez de aparecer de golpe. */
-.detalle::backdrop, .paleta::backdrop { animation: fondo-entra .38s ease both; }
-.detalle.cerrando::backdrop, .paleta.cerrando::backdrop { animation: fondo-sale .3s ease both; }
-@keyframes fondo-entra { from { background-color: rgba(3, 10, 36, 0); -webkit-backdrop-filter: blur(0) saturate(100%); backdrop-filter: blur(0) saturate(100%); } }
-@keyframes fondo-sale { to { background-color: rgba(3, 10, 36, 0); -webkit-backdrop-filter: blur(0) saturate(100%); backdrop-filter: blur(0) saturate(100%); } }
+   al revés), en vez de aparecer de golpe. Se funde con opacidad (el desenfoque ya está
+   hecho): animar el radio del desenfoque obligaba a recalcular toda la pantalla en cada
+   cuadro, y eso era lo que hacía torpe la apertura. */
+.detalle::backdrop, .paleta::backdrop { animation: fondo-entra .34s ease-out both; }
+.detalle.cerrando::backdrop, .paleta.cerrando::backdrop { animation: fondo-sale .24s ease-in both; }
+@keyframes fondo-entra { from { opacity: 0; } }
+@keyframes fondo-sale { to { opacity: 0; } }
 
 /* ---------- copiar: el botón responde «✓ Copiado» ---------- */
 .boton.boton-copiado, .boton.boton-copiado:hover {
@@ -1703,7 +1712,7 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   border-radius: 24px; color: var(--texto); background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .75), var(--brillo);
 }
-.dialogo-axio[open] { display: flex; flex-direction: column; animation: aparecer-modal .3s var(--resorte) both; }
+.dialogo-axio[open] { display: flex; flex-direction: column; animation: aparecer-modal .4s var(--salida) both; }
 .dialogo-axio::backdrop { background: rgba(3, 10, 36, .55); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
 .dialogo-axio-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid var(--borde); }
 .dialogo-axio-cabecera h2 { margin: 0; font-family: var(--fuente-titulo); font-size: 20px; font-weight: 750; letter-spacing: -.02em; }
@@ -1807,11 +1816,11 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   display: flex; flex-direction: column; overflow: hidden; color: var(--texto);
   background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); border-radius: 22px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .75), var(--brillo);
-  animation: llamada-entra .32s var(--resorte) both;
+  animation: llamada-entra .42s var(--salida) both;
 }
 .panel-llamada:focus { outline: none; }
 .panel-llamada.saliendo { animation: llamada-sale .2s ease both; }
-@keyframes llamada-entra { from { opacity: 0; transform: translateY(22px) scale(.95); filter: blur(calc(6px * var(--velo, 1))); } }
+@keyframes llamada-entra { from { opacity: 0; transform: translateY(22px) scale(.95); } }
 @keyframes llamada-sale { to { opacity: 0; transform: translateY(14px) scale(.98); } }
 .ll-cabecera { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--borde); }
 .ll-titulo { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--verde); }
@@ -1945,10 +1954,10 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   display: flex; flex-direction: column; overflow: hidden; color: var(--texto);
   background: linear-gradient(var(--vidrio-solido), var(--vidrio-solido)), var(--fondo);
   border: 1px solid var(--borde-fuerte); border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .7), var(--brillo);
-  animation: lista-entra .32s var(--resorte) both;
+  animation: lista-entra .42s var(--salida) both;
 }
 .panel-lista[hidden] { display: none; }
-@keyframes lista-entra { from { opacity: 0; transform: translateX(-22px) scale(.98); filter: blur(calc(4px * var(--velo, 1))); } }
+@keyframes lista-entra { from { opacity: 0; transform: translateX(-22px) scale(.98); } }
 body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1)); }
 .pl-cabecera { display: flex; align-items: center; gap: 2px; padding: 12px 8px 8px 16px; }
 .pl-titulo { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -2341,7 +2350,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 }
 .vista-previa[hidden] { display: none; }
 .vista-previa.visible { opacity: 1; animation: vp-entra .18s ease both; }
-@keyframes vp-entra { from { opacity: 0; transform: translateY(6px) scale(.97); filter: blur(calc(4px * var(--velo, 1))); } }
+@keyframes vp-entra { from { opacity: 0; transform: translateY(6px) scale(.97); } }
 .vp-cabecera { display: flex; align-items: center; gap: 10px; }
 .vp-quien { display: grid; min-width: 0; }
 .vp-quien strong { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2447,7 +2456,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 .dg-llega .gestion-casilla:nth-child(2) { --n: 1; }
 .dg-llega .gestion-casilla:nth-child(3) { --n: 2; }
 .dg-llega .gestion-casilla:nth-child(4) { --n: 3; }
-@keyframes dg-entra { from { opacity: 0; transform: translateY(6px); filter: blur(calc(3px * var(--velo, 1))); } }
+@keyframes dg-entra { from { opacity: 0; transform: translateY(6px); } }
 
 .dg-sacudir { animation: dg-sacudir .4s cubic-bezier(.36, .07, .19, .97); }
 @keyframes dg-sacudir { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
