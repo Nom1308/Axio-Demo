@@ -25,6 +25,9 @@ self.addEventListener("activate", (ev) => {
 function esCodigo(url) {
   if (url.href.startsWith(PYODIDE)) return true;
   if (url.origin !== self.location.origin) return false;
+  // Los videos de la guía no: el navegador los pide por pedazos (Range) y el caché responde
+  // con el archivo entero, lo que hace que se corten al repetirse. Los guarda su propio caché.
+  if (url.pathname.endsWith(".mp4")) return false;
   if (url.pathname.includes("/estatico/ruedas/") && url.pathname.endsWith(".whl")) return true;
   return url.searchParams.has("v") && /\/(estatico|py|motor)\//.test(url.pathname);
 }

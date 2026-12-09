@@ -4683,6 +4683,15 @@
     return Boolean(n && n.getClientRects().length && !n.closest("[hidden]") && getComputedStyle(n).visibility !== "hidden");
   }
 
+  // Las portadas de los videos (unos 50 KB cada una), ya decodificadas: al cambiar de video se
+  // ve su primer cuadro al instante en vez de un hueco oscuro mientras carga.
+  let portadasListas = false;
+  function precargarPortadas() {
+    if (portadasListas) return;
+    portadasListas = true;
+    for (const t of TEMAS_GUIA) { const im = new Image(); im.src = `${RUTA_GUIA}${t.id}.jpg?v=${VERSION_GUIA}`; im.decode().catch(() => {}); }
+  }
+
   function abrirRecorrido() {
     if (dialogoRecorrido.open) return;
     const pasos = PASOS_RECORRIDO.filter((p) => visible($(p.sel)));
@@ -4700,6 +4709,7 @@
       controls: quietoRc ? true : null });
     video.muted = true;
     const marco = el("div", { class: "rc-video-marco" }, video);
+    precargarPortadas();
     const titulo = el("h2", { id: "rc-titulo" });
     const texto = el("p", { id: "rc-texto", class: "rc-texto" });
     const puntos = el("span", { class: "rc-puntos", "aria-hidden": "true" }, ...pasos.map(() => el("i")));
@@ -4798,7 +4808,7 @@
   // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». Se abre
   // con «¿Cómo funciona Axio?» en el menú de la cuenta, desde el último paso del recorrido,
   // desde «?» y desde la paleta (Ctrl+K). El recorrido, en cambio, sale solo la primera vez.
-  const VERSION_GUIA = "2";
+  const VERSION_GUIA = "3";
   const RUTA_GUIA = (() => {
     const icono = document.querySelector('link[rel="icon"]');
     return (icono ? icono.href.replace(/icono\.svg.*$/, "") : "estatico/") + "guia/";
@@ -4837,6 +4847,7 @@
   let guiaBienvenida = false;   // la primera vez se abre sola, como bienvenida
 
   function abrirGuia(id, bienvenida) {
+    precargarPortadas();
     const k = TEMAS_GUIA.findIndex((t) => t.id === id);
     temaGuia = k >= 0 ? k : bienvenida ? 0 : temaGuia;
     guiaBienvenida = Boolean(bienvenida);
