@@ -2833,6 +2833,17 @@ body.con-busqueda .portada-guia { display: none; }
 .guia-teclas li { display: inline-flex; align-items: center; gap: 8px; }
 .guia-botones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .rc-guia { justify-self: start; margin-top: 2px; }
+.rc-tarjeta:has(.rc-video-marco:not([hidden])) { width: min(420px, calc(100vw - 24px)); }
+.rc-video-marco {
+  position: relative; margin: -6px -8px 4px; border-radius: 14px; overflow: hidden;
+  aspect-ratio: 16 / 10; background: #050B24; border: 1px solid var(--borde-fuerte);
+  box-shadow: 0 14px 34px -18px rgba(0, 0, 0, .9);
+}
+.rc-video-marco[hidden] { display: none; }
+.rc-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rc-apretada .rc-video-marco { aspect-ratio: 16 / 7; }
+.rc-apretada .rc-video { object-position: top; }
+@media (max-height: 640px) { .rc-video-marco { aspect-ratio: 16 / 8; } }
 .rc-guia[hidden] { display: none; }
 @media (max-width: 760px) {
   .guia-cuerpo { grid-template-columns: 1fr; padding: 12px 14px 16px; }

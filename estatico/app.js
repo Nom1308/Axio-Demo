@@ -2954,9 +2954,9 @@
       el("div", { class: "menu-cabecera" },
         avatar,
         el("div", { class: "menu-quien" }, el("strong", { text: nombre }), correo ? el("span", { text: correo }) : null)),
-      el("button", { class: "menu-guia", type: "button", onclick: () => { abrirMenu(false); abrirGuia(); } },
+      el("button", { class: "menu-guia", type: "button", onclick: () => { abrirMenu(false); setTimeout(abrirRecorrido, 120); } },
         el("span", { class: "pg-play", "aria-hidden": "true" }),
-        el("span", { class: "menu-guia-textos" }, el("strong", { text: "¿Cómo funciona Axio?" }), el("span", { text: "7 videos cortos" }))),
+        el("span", { class: "menu-guia-textos" }, el("strong", { text: "¿Cómo funciona Axio?" }), el("span", { text: "El recorrido, con videos cortos" }))),
       el("p", { class: "menu-titulo", text: fuentes.length
         ? `Hojas conectadas · ${conectadas} de ${fuentes.length}` : "Hojas conectadas" }),
       lista,
@@ -4676,18 +4676,18 @@
   const recorridoVisto = () => { try { return !almacenFijo || Boolean(almacenFijo.getItem(CLAVE_RECORRIDO)); } catch (_) { return true; } };
   const marcarRecorridoVisto = () => { try { if (almacenFijo) almacenFijo.setItem(CLAVE_RECORRIDO, "1"); } catch (_) { /* sin almacenamiento */ } };
   const PASOS_RECORRIDO = [
-    { sel: ".caja-busqueda", titulo: "Todo empieza aquí",
-      texto: "Escribe una cédula, un nombre, un recibo o un monto. Con una cédula ves la ficha de la persona: un resumen en una frase, sus créditos, sus pagos y los avisos del equipo. La tecla / te trae aquí desde cualquier parte." },
-    { sel: "#recientes", titulo: "Tus búsquedas y tus listas",
-      texto: "Aquí quedan las últimas que hiciste. «Buscar varias cédulas» (tecla V) arma una lista de trabajo para ir de una en una y marcar las gestionadas. Las personas que abras quedan como pestañas arriba de la ficha." },
-    { sel: "#fuentes", titulo: "Siempre al día con la Matriz",
-      texto: "El punto verde dice que los Extractos siguen a la Matriz: se ponen al día solos. «Tablero» muestra la cartera por estado, mes y distrito; «Ver todos los pagos», los Extractos completos con filtros." },
-    { sel: ".boton-agenda", titulo: "Las promesas de pago",
-      texto: "La agenda del equipo (tecla A): las promesas que vencen hoy, las vencidas y las próximas. El número dice cuántas tuyas necesitan atención. En cada ficha, «⋯» guarda las notas, los compromisos y «Qué se hizo»." },
-    { sel: ".usuario", titulo: "Tu cuenta y tu día",
-      texto: "Tema claro u oscuro, tamaño de la letra y las hojas conectadas. «Tu día» (tecla D) junta lo que hiciste hoy, y el resumen de la semana (tecla R) lo que hizo el equipo." },
-    { sel: ".boton-velo", titulo: "Atajos y privacidad",
-      texto: "«Ocultar» tapa la pantalla sin cerrar la sesión (Ctrl+Shift+H). Ctrl+K abre la paleta para hacer todo con el teclado y «?» muestra los atajos." },
+    { sel: ".caja-busqueda", video: "buscar", titulo: "Todo empieza aquí",
+      texto: "Escribe una cédula, un nombre, un recibo o un monto y pulsa Enter. Con una cédula ves la ficha: un resumen en una frase, sus créditos y sus pagos. La tecla / te trae aquí." },
+    { sel: ".caja-busqueda", video: "llamada", titulo: "Cada persona, su ficha",
+      texto: "Toca un pago para ver su detalle. «📞 Llamar» (tecla L) abre el modo llamada y al colgar anotas el resultado en un toque; si promete pagar, queda en la agenda." },
+    { sel: "#recientes", video: "varias", titulo: "Tus búsquedas y tus listas",
+      texto: "Aquí quedan las últimas que hiciste. «Buscar varias cédulas» (tecla V) arma una lista de trabajo para ir de una en una y marcar las gestionadas." },
+    { sel: "#fuentes", video: "tablero", titulo: "Siempre al día con la Matriz",
+      texto: "El punto verde dice que los Extractos siguen a la Matriz. «Tablero» muestra la cartera por estado, mes y distrito; «Ver todos los pagos», los Extractos completos." },
+    { sel: ".boton-agenda", video: "notas", titulo: "Promesas, notas e historial",
+      texto: "La agenda del equipo (tecla A): promesas de hoy, vencidas y próximas. En cada ficha, «⋯» guarda las notas, los compromisos y «Qué se hizo»; la burbuja dorada avisa." },
+    { sel: ".usuario", video: "paleta", titulo: "Tu cuenta y tus atajos",
+      texto: "Tema, letra, «Tu día» (D) y el resumen de la semana (R). Ctrl+K hace todo con el teclado y «Ocultar» tapa la pantalla. Este recorrido vuelve con «¿Cómo funciona Axio?»." },
   ];
   const dialogoRecorrido = el("dialog", { class: "recorrido", "aria-labelledby": "rc-titulo", "aria-describedby": "rc-texto" });
   document.body.append(dialogoRecorrido);
@@ -4708,6 +4708,12 @@
     const svgLogo = document.querySelector(".logo-barra svg");
     if (svgLogo) marca.append(svgLogo.cloneNode(true));
     const paso = el("span", { class: "rc-paso" });
+    // Arriba de la explicación, el video corto de esa parte (muestra cómo se usa).
+    const quietoRc = sinMovimiento();
+    const video = el("video", { class: "rc-video", muted: true, loop: true, playsinline: true, preload: "auto", "aria-hidden": "true",
+      controls: quietoRc ? true : null });
+    video.muted = true;
+    const marco = el("div", { class: "rc-video-marco" }, video);
     const titulo = el("h2", { id: "rc-titulo" });
     const texto = el("p", { id: "rc-texto", class: "rc-texto" });
     const puntos = el("span", { class: "rc-puntos", "aria-hidden": "true" }, ...pasos.map(() => el("i")));
@@ -4715,9 +4721,10 @@
     const atras = el("button", { class: "boton boton-chico", type: "button", text: "←", "aria-label": "Paso anterior", onclick: () => ir(i - 1) });
     const siguiente = el("button", { class: "boton boton-principal boton-chico", type: "button", onclick: () => (i < pasos.length - 1 ? ir(i + 1) : cerrar(true)) });
     // Al final, la invitación a la guía con videos.
-    const verGuia = el("button", { class: "boton boton-chico rc-guia", type: "button", hidden: true, text: "▶ Ver cómo se hace cada cosa",
+    const verGuia = el("button", { class: "boton boton-chico rc-guia", type: "button", hidden: true, text: "▶ Ver todos los videos",
       onclick: () => { cerrar(false); setTimeout(() => abrirGuia(), 300); } });
     const tarjeta = el("div", { class: "rc-tarjeta" },
+      marco,
       el("div", { class: "rc-cabecera" }, marca, paso),
       titulo, texto, verGuia,
       el("div", { class: "rc-pie" }, puntos, el("span", { class: "rc-botones" }, saltar, atras, siguiente)));
@@ -4730,8 +4737,12 @@
       const r = n.getBoundingClientRect();
       const m = 8;
       Object.assign(foco.style, { left: `${r.left - m}px`, top: `${r.top - m}px`, width: `${r.width + 2 * m}px`, height: `${r.height + 2 * m}px` });
-      const ancho = tarjeta.offsetWidth, alto = tarjeta.offsetHeight;
       const abajo = r.bottom + m + 14;
+      // Si no cabe ni arriba ni abajo, el video se achica antes de tapar lo que se señala.
+      const espacio = Math.max(window.innerHeight - 12 - abajo, r.top - m - 14 - 12);
+      tarjeta.classList.remove("rc-apretada");
+      if (tarjeta.offsetHeight > espacio) tarjeta.classList.add("rc-apretada");
+      const ancho = tarjeta.offsetWidth, alto = tarjeta.offsetHeight;
       const arriba = r.top - m - 14 - alto;
       const y = abajo + alto <= window.innerHeight - 12 ? abajo : arriba >= 12 ? arriba : Math.max(12, window.innerHeight - alto - 12);
       const x = Math.min(Math.max(12, r.left + r.width / 2 - ancho / 2), window.innerWidth - ancho - 12);
@@ -4748,6 +4759,15 @@
       atras.disabled = i === 0;
       siguiente.textContent = i === pasos.length - 1 ? "¡Empezar!" : "Siguiente →";
       verGuia.hidden = i !== pasos.length - 1;
+      marco.hidden = !p.video;
+      if (p.video && video.dataset.clip !== p.video) {
+        video.dataset.clip = p.video;
+        video.poster = `${RUTA_GUIA}${p.video}.jpg?v=${VERSION_GUIA}`;
+        video.src = `${RUTA_GUIA}${p.video}.mp4?v=${VERSION_GUIA}`;
+        if (!quietoRc) video.play().catch(() => {});
+        const sig = pasos[i + 1];
+        if (sig && sig.video) { const pre = document.createElement("link"); pre.rel = "prefetch"; pre.href = `${RUTA_GUIA}${sig.video}.mp4?v=${VERSION_GUIA}`; document.head.append(pre); }
+      }
       tarjeta.classList.remove("rc-cambia");
       void tarjeta.offsetWidth;
       tarjeta.classList.add("rc-cambia");
@@ -4762,6 +4782,7 @@
       marcarRecorridoVisto();
       window.removeEventListener("scroll", alMover, true);
       window.removeEventListener("resize", alMover);
+      video.pause();
       const fin = () => {
         dialogoRecorrido.close();
         dialogoRecorrido.classList.remove("cerrando");
@@ -4774,6 +4795,7 @@
       dialogoRecorrido.classList.add("cerrando");
       setTimeout(fin, 260);
     }
+    video.addEventListener("loadedmetadata", () => requestAnimationFrame(ubicar));
     dialogoRecorrido.onkeydown = (ev) => {
       if (ev.key === "ArrowRight") { ev.preventDefault(); if (i < pasos.length - 1) ir(i + 1); }
       else if (ev.key === "ArrowLeft") { ev.preventDefault(); ir(i - 1); }
@@ -4787,9 +4809,8 @@
 
   // ------------------------------------------------------------------ guía con videos
   // «Cómo se hace cada cosa»: un video corto por función (grabados de la página con datos
-  // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». La primera
-  // vez se abre sola, como bienvenida; después, desde «¿Cómo funciona Axio?» en el menú de
-  // la cuenta (también desde «?» y la paleta, Ctrl+K).
+  // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». Se abre
+  // desde el último paso del recorrido, desde «?» y desde la paleta (Ctrl+K).
   const VERSION_GUIA = "1";
   const RUTA_GUIA = (() => {
     const icono = document.querySelector('link[rel="icon"]');
@@ -4894,7 +4915,7 @@
       const ocupado = document.body.classList.contains("cargando-app") || document.querySelector("dialog[open]") || document.hidden || !menu.hidden;
       if (document.body.classList.contains("con-busqueda")) return;   // ya está trabajando: otro día
       if (ocupado) { if (n < 60) setTimeout(() => intentar(n + 1), 1500); return; }
-      abrirGuia(null, true);
+      abrirRecorrido();
     };
     setTimeout(() => intentar(0), 1400);
   }
