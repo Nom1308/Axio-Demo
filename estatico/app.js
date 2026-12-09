@@ -4798,7 +4798,7 @@
   // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». Se abre
   // con «¿Cómo funciona Axio?» en el menú de la cuenta, desde el último paso del recorrido,
   // desde «?» y desde la paleta (Ctrl+K). El recorrido, en cambio, sale solo la primera vez.
-  const VERSION_GUIA = "1";
+  const VERSION_GUIA = "2";
   const RUTA_GUIA = (() => {
     const icono = document.querySelector('link[rel="icon"]');
     return (icono ? icono.href.replace(/icono\.svg.*$/, "") : "estatico/") + "guia/";
