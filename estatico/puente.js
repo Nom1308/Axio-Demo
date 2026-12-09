@@ -29,7 +29,7 @@
   // solo puede ver una hoja, no puede escribirle.
   const ALCANCE_HOJAS = "https://www.googleapis.com/auth/spreadsheets";
   const ALCANCES = "openid email profile https://www.googleapis.com/auth/drive.readonly " + ALCANCE_HOJAS;
-  const trabajador = new Worker("estatico/trabajador.js?v=2026-12-09-100607");
+  const trabajador = new Worker("estatico/trabajador.js?v=2026-12-09-102712");
   const pendientes = new Map();
   let siguienteId = 1;
   let motorListo = false;
@@ -157,11 +157,22 @@
   window.axioFetch = async function (url, opciones = {}) {
     const metodo = (opciones.method || "GET").toUpperCase();
     // La agenda del equipo no depende de las hojas cargadas: va a su propia hoja de Google.
-    if (url === "/api/agenda") {
+    if (url === "/api/agenda" || url.startsWith("/api/agenda?")) {
       try {
         let cuerpo = null;
         if (metodo === "POST") { try { cuerpo = JSON.parse(opciones.body || "{}"); } catch (_) { cuerpo = {}; } }
-        return respuestaJson(await atenderAgenda(cuerpo));
+        const cedula = new URL(url, location.href).searchParams.get("cedula");
+        return respuestaJson(await atenderAgenda(cuerpo, cedula ? cedulaValida(cedula) : null));
+      } catch (e) {
+        return respuestaJson({ error: e.message || String(e) }, e.codigo || 500);
+      }
+    }
+    // Quién más tiene abierta la misma ficha (pestaña «Viendo» de la hoja de la agenda).
+    if (metodo === "POST" && url === "/api/viendo") {
+      try {
+        let cuerpo = {};
+        try { cuerpo = JSON.parse(opciones.body || "{}"); } catch (_) { /* vacío */ }
+        return respuestaJson(await atenderViendo(cuerpo));
       } catch (e) {
         return respuestaJson({ error: e.message || String(e) }, e.codigo || 500);
       }
@@ -298,7 +309,7 @@
     // app.js arranca al cargarse (pinta el estado y empieza a sondear), por eso entra
     // recién ahora y no con la página.
     const script = document.createElement("script");
-    script.src = "estatico/app.js?v=2026-12-09-100607";
+    script.src = "estatico/app.js?v=2026-12-09-102712";
     document.body.append(script);
   }
 
@@ -446,8 +457,9 @@
   // ------------------------------------------------------------------ agenda del equipo
   // Los compromisos de pago, las notas por asociado y los fijados de app.js (lo mismo que
   // web/agenda.py en el servidor). Con «url_agenda» en el config, viven en esa hoja de Google
-  // (una hoja aparte, NO la Matriz), en tres pestañas que Axio crea si faltan: Compromisos,
-  // Notas y Fijados. Se escribe con la cuenta de cada persona: todos los que usan Axio
+  // (una hoja aparte, NO la Matriz), en pestañas que Axio crea si faltan: Compromisos,
+  // Notas, Fijados, Gestiones (la bitácora: el historial de cada persona y el resumen de la
+  // semana) y Viendo (quién tiene abierta qué ficha, una fila por persona). Se escribe con la cuenta de cada persona: todos los que usan Axio
   // necesitan permiso de edición en esa hoja. Sin la clave, la agenda vive solo en esta
   // pestaña (sessionStorage) y app.js avisa que falta conectarla.
   let urlAgenda = "";
@@ -457,7 +469,13 @@
     Compromisos: ["ID", "Creado", "Correo", "Quién anotó", "Cédula", "Asociado", "Valor", "Fecha prometida", "Nota", "Estado", "Actualizado", "Actualizado por"],
     Notas: ["ID", "Creado", "Correo", "Quién escribió", "Cédula", "Asociado", "Nota", "Borrada"],
     Fijados: ["Correo", "Cédula", "Asociado", "Creado"],
+    Gestiones: ["ID", "Creado", "Correo", "Quién anotó", "Cédula", "Asociado", "Tipo", "Resultado", "Detalle", "Quitada"],
+    Viendo: ["Correo", "Nombre", "Cédula", "Hora (ms)"],
   };
+  const TIPOS_GESTION = ["llamada", "whatsapp", "matriz", "interaccion", "visita", "otra"];
+  const DIAS_GESTIONES_VISIBLES = 8;
+  const MAX_HISTORIAL = 300;
+  const MS_VIENDO = 90000;
   const MAX_FIJADOS = 30;
   const DIAS_RESUELTOS_VISIBLES = 90;
   const CLAVE_AGENDA_LOCAL = "axio_agenda_local";
@@ -491,16 +509,25 @@
       if (!texto) throw errorAgenda("La nota está vacía.");
       return { accion, cedula: cedulaValida(p.cedula), nombre: limpio(p.nombre, 120), texto };
     }
-    if (accion === "borrar_nota") return { accion, id: String(p.id || "") };
+    if (accion === "borrar_nota" || accion === "restaurar_nota" || accion === "borrar_gestion") return { accion, id: String(p.id || "") };
+    if (accion === "gestion") {
+      if (!TIPOS_GESTION.includes(p.tipo)) throw errorAgenda("Tipo de gestión inválido.");
+      return { accion, tipo: p.tipo, cedula: cedulaValida(p.cedula), nombre: limpio(p.nombre, 120), resultado: limpio(p.resultado, 40), texto: limpio(p.texto, 500) };
+    }
     if (accion === "fijar" || accion === "desfijar") return { accion, cedula: cedulaValida(p.cedula), nombre: limpio(p.nombre, 120) };
     throw errorAgenda("Acción desconocida.");
   }
 
   // La agenda como la espera app.js. todos: { compromisos, notas, fijados } con los de todos.
-  function agendaParaPagina(todos, yo, compartida) {
-    const limite = new Date(Date.now() - DIAS_RESUELTOS_VISIBLES * 86400000);
-    const desde = `${limite.getFullYear()}-${dos(limite.getMonth() + 1)}-${dos(limite.getDate())}`;
+  function agendaParaPagina(todos, yo, compartida, cedula) {
+    const isoHace = (dias) => { const l = new Date(Date.now() - dias * 86400000); return `${l.getFullYear()}-${dos(l.getMonth() + 1)}-${dos(l.getDate())}`; };
+    const desde = isoHace(DIAS_RESUELTOS_VISIBLES);
+    const desdeGestiones = isoHace(DIAS_GESTIONES_VISIBLES);
+    const gestiones = (todos.gestiones || []).filter((g) => !g.borrada);
+    const sinFila = ({ fila, ...resto }) => resto;
     return {
+      gestiones: gestiones.filter((g) => String(g.creado).slice(0, 10) >= desdeGestiones).map(sinFila),
+      ...(cedula ? { historial: { cedula, gestiones: gestiones.filter((g) => g.cedula === cedula).slice(-MAX_HISTORIAL).map(sinFila) } } : {}),
       configurada: compartida, compartida, yo, hoja: (hojaAgenda && hojaAgenda.titulo) || "",
       compromisos: todos.compromisos.filter((c) => c.estado === "pendiente" || String(c.actualizado || c.creado || "").slice(0, 10) >= desde),
       notas: todos.notas.filter((n) => !n.borrada),
@@ -524,6 +551,20 @@
       if (!n) throw errorAgenda("Esa nota ya no existe.");
       if (n.autor !== yo) throw errorAgenda("Solo quien escribió la nota la puede borrar.");
       n.borrada = ahoraLocal();
+    } else if (p.accion === "restaurar_nota") {
+      const n = todos.notas.find((x) => x.id === p.id && x.borrada);
+      if (!n) throw errorAgenda("Esa nota ya no se puede recuperar.");
+      if (n.autor !== yo) throw errorAgenda("Solo quien escribió la nota la puede recuperar.");
+      n.borrada = null;
+    } else if (p.accion === "gestion") {
+      todos.gestiones = todos.gestiones || [];
+      todos.gestiones.push({ id: nuevoId(), cedula: p.cedula, nombre: p.nombre, tipo: p.tipo, resultado: p.resultado, texto: p.texto,
+        autor: yo, autor_nombre: quien, creado: ahoraLocal(), borrada: null });
+    } else if (p.accion === "borrar_gestion") {
+      const g = (todos.gestiones || []).find((x) => x.id === p.id && !x.borrada);
+      if (!g) throw errorAgenda("Esa gestión ya no existe.");
+      if (g.autor !== yo) throw errorAgenda("Solo quien anotó la gestión la puede quitar.");
+      g.borrada = ahoraLocal();
     } else if (p.accion === "fijar") {
       const mios = todos.fijados.filter((f) => f.autor === yo);
       if (mios.some((f) => f.cedula === p.cedula)) return;
@@ -534,14 +575,14 @@
     }
   }
 
-  function agendaLocal(peticion, yo, quien) {
-    let todos = { compromisos: [], notas: [], fijados: [] };
+  function agendaLocal(peticion, yo, quien, cedula) {
+    let todos = { compromisos: [], notas: [], fijados: [], gestiones: [] };
     try { todos = { ...todos, ...JSON.parse(sessionStorage.getItem(CLAVE_AGENDA_LOCAL)) }; } catch (_) { /* vacía */ }
     if (peticion) {
       aplicarEnMemoria(todos, validarAgenda(peticion), yo, quien);
       try { sessionStorage.setItem(CLAVE_AGENDA_LOCAL, JSON.stringify(todos)); } catch (_) { /* sin almacenamiento */ }
     }
-    return agendaParaPagina(todos, yo, false);
+    return agendaParaPagina(todos, yo, false, cedula);
   }
 
   // ---- la hoja de Google
@@ -555,7 +596,14 @@
     return r.json();
   }
 
-  async function prepararAgenda() {
+  // Una sola preparación a la vez (la agenda y «Viendo» la piden casi juntas al entrar).
+  let preparandoAgenda = null;
+  function prepararAgenda() {
+    if (hojaAgenda) return Promise.resolve(hojaAgenda);
+    if (!preparandoAgenda) preparandoAgenda = prepararAgendaYa().finally(() => { preparandoAgenda = null; });
+    return preparandoAgenda;
+  }
+  async function prepararAgendaYa() {
     if (hojaAgenda) return hojaAgenda;
     const id = (/\/spreadsheets\/d\/([\w-]{20,})/.exec(urlAgenda) || [])[1];
     if (!id) throw errorAgenda("«url_agenda» no es la dirección de una hoja de Google.", 500);
@@ -563,20 +611,30 @@
     const hay = new Set(libro.sheets.map((h) => h.properties.title));
     const faltan = Object.keys(PESTANAS_AGENDA).filter((t) => !hay.has(t));
     if (faltan.length) {
-      await pedirHoja(`${id}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: faltan.map((title) => ({ addSheet: { properties: { title } } })) }) });
-      await pedirHoja(`${id}/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "RAW",
-        data: faltan.map((t) => ({ range: `'${t}'!A1`, values: [PESTANAS_AGENDA[t]] })) }) });
+      try {
+        await pedirHoja(`${id}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: faltan.map((title) => ({ addSheet: { properties: { title } } })) }) });
+        await pedirHoja(`${id}/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "RAW",
+          data: faltan.map((t) => ({ range: `'${t}'!A1`, values: [PESTANAS_AGENDA[t]] })) }) });
+        for (const t of faltan) hay.add(t);
+      } catch (e) {
+        // Quien solo puede ver la hoja no crea pestañas: se sigue con las que hay (las que
+        // faltan se leen vacías) y las crea el primero que tenga permiso de edición.
+        if (e.codigo !== 403) throw e;
+      }
     }
-    hojaAgenda = { id, titulo: libro.properties.title };
+    hojaAgenda = { id, titulo: libro.properties.title, pestanas: hay };
     return hojaAgenda;
   }
 
   // Todo lo de la hoja, con el número de fila de cada cosa (para cambiarla después).
   async function leerHojaAgenda() {
     const { id } = await prepararAgenda();
-    const rangos = ["'Compromisos'!A2:L", "'Notas'!A2:H", "'Fijados'!A2:D"];
-    const r = await pedirHoja(`${id}/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&` + rangos.map((x) => "ranges=" + encodeURIComponent(x)).join("&"));
-    const [c, n, f] = (r.valueRanges || []).map((v) => v.values || []);
+    const { pestanas } = hojaAgenda;
+    const pedidos = [["Compromisos", "A2:L"], ["Notas", "A2:H"], ["Fijados", "A2:D"], ["Gestiones", "A2:J"]].filter(([t]) => pestanas.has(t));
+    const r = await pedirHoja(`${id}/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&` + pedidos.map(([t, x]) => "ranges=" + encodeURIComponent(`'${t}'!${x}`)).join("&"));
+    const leidos = {};
+    pedidos.forEach(([t], i) => { leidos[t] = ((r.valueRanges || [])[i] || {}).values || []; });
+    const [c, n, f, g] = ["Compromisos", "Notas", "Fijados", "Gestiones"].map((t) => leidos[t] || []);
     const texto = (v) => (v === undefined || v === null ? "" : String(v));
     const filas = (lista, hacer) => (lista || []).map((v, i) => (v && v.some((x) => texto(x) !== "") ? hacer(v, i + 2) : null)).filter(Boolean);
     return {
@@ -586,6 +644,8 @@
       notas: filas(n, (v, fila) => ({ fila, id: texto(v[0]), creado: texto(v[1]), autor: texto(v[2]), autor_nombre: texto(v[3]), cedula: texto(v[4]).replace(/\D/g, ""),
         nombre: texto(v[5]), texto: texto(v[6]), borrada: texto(v[7]) || null })),
       fijados: filas(f, (v, fila) => ({ fila, autor: texto(v[0]), cedula: texto(v[1]).replace(/\D/g, ""), nombre: texto(v[2]), creado: texto(v[3]) })),
+      gestiones: filas(g, (v, fila) => ({ fila, id: texto(v[0]), creado: texto(v[1]), autor: texto(v[2]), autor_nombre: texto(v[3]), cedula: texto(v[4]).replace(/\D/g, ""),
+        nombre: texto(v[5]), tipo: texto(v[6]), resultado: texto(v[7]), texto: texto(v[8]), borrada: texto(v[9]) || null })),
     };
   }
 
@@ -600,6 +660,9 @@
       await agregarFilas(id, "Compromisos", [[nuevoId(), ahoraLocal(), yo, quien, p.cedula, p.nombre, p.monto === null ? "" : p.monto, p.fecha, p.nota, "pendiente", "", ""]]);
     } else if (p.accion === "nota") {
       await agregarFilas(id, "Notas", [[nuevoId(), ahoraLocal(), yo, quien, p.cedula, p.nombre, p.texto, ""]]);
+    } else if (p.accion === "gestion") {
+      if (!hojaAgenda.pestanas.has("Gestiones")) throw errorAgenda("Falta la pestaña «Gestiones» en la hoja de la agenda: pide a quien tenga permiso de edición que abra Axio una vez.");
+      await agregarFilas(id, "Gestiones", [[nuevoId(), ahoraLocal(), yo, quien, p.cedula, p.nombre, p.tipo, p.resultado, p.texto, ""]]);
     } else {
       // Lo demás cambia una fila que ya existe: se lee primero para ubicarla.
       const todos = await leerHojaAgenda();
@@ -612,6 +675,16 @@
         if (!n) throw errorAgenda("Esa nota ya no existe.");
         if (n.autor !== yo) throw errorAgenda("Solo quien escribió la nota la puede borrar.");
         await escribirRango(id, `'Notas'!H${n.fila}`, [[ahoraLocal()]]);
+      } else if (p.accion === "restaurar_nota") {
+        const n = todos.notas.find((x) => x.id === p.id && x.borrada);
+        if (!n) throw errorAgenda("Esa nota ya no se puede recuperar.");
+        if (n.autor !== yo) throw errorAgenda("Solo quien escribió la nota la puede recuperar.");
+        await escribirRango(id, `'Notas'!H${n.fila}`, [[""]]);
+      } else if (p.accion === "borrar_gestion") {
+        const g = todos.gestiones.find((x) => x.id === p.id && !x.borrada);
+        if (!g) throw errorAgenda("Esa gestión ya no existe.");
+        if (g.autor !== yo) throw errorAgenda("Solo quien anotó la gestión la puede quitar.");
+        await escribirRango(id, `'Gestiones'!J${g.fila}`, [[ahoraLocal()]]);
       } else if (p.accion === "fijar") {
         const mios = todos.fijados.filter((f) => f.autor === yo);
         if (mios.some((f) => f.cedula === p.cedula)) return;
@@ -625,10 +698,10 @@
   }
 
   // GET (peticion null) o POST (lo que manda app.js). Devuelve la agenda al día.
-  function atenderAgenda(peticion) {
+  function atenderAgenda(peticion, cedula) {
     const yo = (usuario && usuario.email) || "esta-pestana";
     const quien = limpio((peticion && peticion.autor_nombre) || (usuario && usuario.name) || yo, 120);
-    if (!urlAgenda || !usuario) return Promise.resolve().then(() => agendaLocal(peticion, yo, quien));
+    if (!urlAgenda || !usuario) return Promise.resolve().then(() => agendaLocal(peticion, yo, quien, cedula));
     const tarea = colaAgenda.then(async () => {
       if (!token || Date.now() >= venceToken) {
         // Leer sola cada pocos minutos nunca abre la ventana de Google; guardar sí (hubo un clic).
@@ -637,10 +710,32 @@
       }
       if (peticion) await cambiarHojaAgenda(validarAgenda(peticion), yo, quien);
       const todos = await leerHojaAgenda();
-      return agendaParaPagina(todos, yo, true);
+      return agendaParaPagina(todos, yo, true, cedula);
     });
     colaAgenda = tarea.catch(() => {});
     return tarea;
+  }
+
+  // Quién tiene abierta qué ficha: una fila por persona en la pestaña «Viendo» (correo,
+  // nombre, cédula y la hora en milisegundos). Cada página la pone al día cada 45 s mientras
+  // muestra una ficha; las filas de más de 90 s no cuentan. Sin la hoja, nadie más se ve.
+  async function atenderViendo(p) {
+    if (!urlAgenda || !usuario || !token || Date.now() >= venceToken) return { otros: [] };
+    const cedula = p && p.cedula ? cedulaValida(p.cedula) : "";
+    const yo = usuario.email || "";
+    const { id, pestanas } = await prepararAgenda();
+    if (!pestanas.has("Viendo")) return { otros: [] };
+    const r = await pedirHoja(`${id}/values/${encodeURIComponent("'Viendo'!A2:D")}?valueRenderOption=UNFORMATTED_VALUE`);
+    const filas = (r.values || []).map((v, i) => ({ fila: i + 2, correo: String(v[0] || ""), nombre: String(v[1] || ""), cedula: String(v[2] || ""), hora: Number(v[3]) || 0 }));
+    const mia = filas.find((f) => f.correo === yo);
+    const nueva = [[yo, limpio((p && p.autor_nombre) || usuario.name || yo, 120), cedula, Date.now()]];
+    try {
+      if (mia) await escribirRango(id, `'Viendo'!A${mia.fila}:D${mia.fila}`, nueva);
+      else if (cedula) await agregarFilas(id, "Viendo", nueva);
+    } catch (_) { /* sin permiso de edición: se ve a los demás, pero no se avisa */ }
+    if (!cedula) return { otros: [] };
+    const ahora = Date.now();
+    return { otros: filas.filter((f) => f.correo !== yo && f.cedula === cedula && ahora - f.hora < MS_VIENDO).map((f) => ({ usuario: f.correo, nombre: f.nombre || f.correo })) };
   }
 
   // Lo que estatico/hojas.js necesita de la sesión, sin ver nada más de este módulo.

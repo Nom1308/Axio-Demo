@@ -10,8 +10,10 @@ importScripts(`https://cdn.jsdelivr.net/pyodide/v${VERSION_PYODIDE}/full/pyodide
 
 const BASE = new URL("../", self.location.href).href;   // raíz del sitio
 
+// Con la versión de la página (?v=..., la misma del trabajador): así el service worker
+// (sw.js) la guarda y la vuelve a bajar solo cuando se publica una versión nueva.
 async function bajarTexto(ruta) {
-  const resp = await fetch(BASE + ruta, { cache: "no-cache" });
+  const resp = await fetch(BASE + ruta + self.location.search, { cache: "no-cache" });
   if (!resp.ok) throw new Error(`No se pudo bajar ${ruta} (HTTP ${resp.status})`);
   return resp.text();
 }

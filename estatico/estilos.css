@@ -2582,3 +2582,145 @@ html.ligero:root[data-theme="light"] { --vidrio: rgba(255, 255, 255, .86); --vid
 html.ligero .barra { background: color-mix(in srgb, var(--fondo) 88%, transparent); }
 /* Los fondos de las ventanas (sin desenfoque) un poco más oscuros, para que sigan separando. */
 html.ligero .detalle::backdrop, html.ligero .dialogo-axio::backdrop, html.ligero .paleta::backdrop { background: rgba(3, 10, 36, .68); }
+
+/* ==========================================================================
+   CALIDAD DE VIDA (app.js: bitácora del equipo, personas abiertas, presencia,
+   resultado del WhatsApp, dictado, resumen de la semana, «Deshacer» en el aviso)
+   ========================================================================== */
+/* El aviso con botón: «Nota borrada · ↶ Deshacer». */
+.toast.toast-con-accion { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 18px; pointer-events: auto; }
+.toast-accion {
+  border: 0; border-radius: 99px; padding: 6px 14px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  color: var(--dorado-texto); background: rgba(252, 180, 0, .14); transition: background .15s ease, transform .12s ease;
+}
+.toast-accion:hover { background: rgba(252, 180, 0, .24); }
+.toast-accion:active { transform: scale(.96); }
+
+/* Personas abiertas: una tira de pestañas arriba de la ficha. */
+.pestanas-personas {
+  display: flex; gap: 6px; margin: 0 0 10px; padding: 4px; overflow-x: auto; scrollbar-width: none;
+  border-radius: 16px; background: var(--campo); border: 1px solid var(--borde);
+  animation: aparecer .35s var(--salida) both;
+}
+.pestanas-personas::-webkit-scrollbar { display: none; }
+.pp-pestana {
+  position: relative; display: flex; align-items: center; flex: none; max-width: 220px; border-radius: 12px;
+  transition: background .2s ease, box-shadow .2s ease;
+}
+.pp-pestana:hover { background: var(--campo-hover); }
+.pp-pestana.activa { background: var(--vidrio-alto); box-shadow: var(--sombra-chica), var(--brillo); }
+.pp-ir {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 4px 5px 6px; border: 0; background: none;
+  color: var(--texto-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.pp-pestana.activa .pp-ir { color: var(--texto); cursor: default; }
+.pp-inicial {
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; font-size: 10.5px; font-weight: 800;
+  color: #fff; background: linear-gradient(135deg, #1E3A8A, #2F7DF6);
+}
+.pp-mora .pp-inicial { background: linear-gradient(135deg, #B4232F, #FF5A5F); }
+.pp-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-cerrar {
+  width: 22px; height: 22px; margin-right: 4px; padding: 0; border: 0; border-radius: 7px; flex: none; cursor: pointer;
+  color: var(--texto-3); background: none; font-size: 11px; opacity: 0; transition: opacity .15s ease, background .15s ease;
+}
+.pp-pestana:hover .pp-cerrar, .pp-pestana.activa .pp-cerrar, .pp-cerrar:focus-visible { opacity: 1; }
+.pp-cerrar:hover { background: var(--campo-hover); color: var(--texto); }
+@media (pointer: coarse) { .pp-cerrar { opacity: 1; } }
+
+/* «Ana también está viendo a esta persona». */
+.asociado-viendo {
+  display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 13px;
+  color: var(--texto); background: linear-gradient(90deg, rgba(252, 180, 0, .14), transparent 80%); border: 1px solid rgba(252, 180, 0, .35);
+  animation: aparecer .35s var(--salida) both;
+}
+.asociado-viendo[hidden] { display: none; }
+.av-ojos { font-size: 15px; }
+
+/* «Qué se hizo»: el historial con la persona. */
+.asociado-historial {
+  display: grid; gap: 8px; margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--campo); border: 1px solid var(--borde);
+}
+.asociado-historial.hi-vacio { border-style: dashed; }
+.hi-cabecera { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hi-titulo { font-size: 13px; letter-spacing: .01em; }
+.hi-cuenta { font-size: 12px; color: var(--texto-2); }
+.hi-aviso {
+  margin-left: auto; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 650;
+  color: var(--dorado-texto); background: rgba(252, 180, 0, .12); border: 1px solid rgba(252, 180, 0, .3);
+}
+.hi-lista { list-style: none; margin: 0; padding: 0 0 0 4px; display: grid; gap: 2px; position: relative; }
+.hi-lista::before { content: ""; position: absolute; left: 15px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--borde); }
+.hi-item { position: relative; display: grid; grid-template-columns: 24px 1fr auto; align-items: start; gap: 10px; padding: 5px 0; }
+.hi-item:nth-child(-n+6) { animation: aparecer .35s var(--salida) both; animation-delay: calc(var(--n, 0) * 40ms); }
+.hi-icono {
+  position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px;
+  background: var(--vidrio-alto); border: 1px solid var(--borde-fuerte);
+}
+.hi-cumplida .hi-icono { color: #30D158; border-color: rgba(48, 209, 88, .5); }
+.hi-incumplida .hi-icono { color: #FF5A5F; border-color: rgba(255, 90, 95, .5); }
+.hi-textos { display: grid; gap: 1px; min-width: 0; }
+.hi-que { font-size: 13px; font-weight: 600; }
+.hi-nota { font-size: 12.5px; color: var(--texto-2); overflow-wrap: anywhere; }
+.hi-autor { font-size: 11.5px; color: var(--texto-3); }
+.hi-quitar { padding: 0 6px; min-height: 0; font-size: 12px; opacity: 0; }
+.hi-item:hover .hi-quitar, .hi-quitar:focus-visible { opacity: .8; }
+@media (pointer: coarse) { .hi-quitar { opacity: .6; } }
+.hi-mas { justify-self: start; font-size: 12.5px; }
+.hi-pie { margin: 0; font-size: 12px; color: var(--texto-3); }
+
+/* Después de un WhatsApp: ¿cómo terminó? */
+.pregunta-resultado { flex-wrap: wrap; justify-content: center; border-radius: 22px; }
+.pregunta-resultado[hidden] { display: none; }
+.pr-opciones { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Dictar con la voz. */
+.ag-nota-fila, .ll-nota-fila { display: flex; gap: 6px; align-items: center; }
+.ag-nota-fila .ag-campo-nota, .ll-nota-fila .ll-nota { flex: 1; min-width: 0; }
+.boton-voz { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.boton-voz svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.boton-voz rect { fill: currentColor; stroke: none; }
+.boton-voz.escuchando { color: #fff; border-color: transparent; background: linear-gradient(135deg, #D62839, #FF5A5F); animation: voz-escucha 1.2s ease-in-out infinite; }
+@keyframes voz-escucha { 50% { box-shadow: 0 0 0 7px rgba(255, 90, 95, .18); } }
+
+/* Resumen de la semana. */
+.dialogo-resumen { width: min(820px, calc(100vw - 28px)); }
+.dialogo-resumen .dia-cifras { grid-template-columns: repeat(4, 1fr); }
+.rs-cifra-ok strong { color: #30D158; }
+.rs-cifra-ok.cero strong { color: var(--texto-3); }
+.rs-bloque { display: grid; gap: 10px; }
+.rs-bloque h3 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-2); }
+.rs-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; height: 170px; padding: 12px 12px 8px; border-radius: 16px; background: var(--campo); border: 1px solid var(--borde); }
+.rs-dia { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 4px; min-width: 0; }
+.rs-n { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--texto-2); min-height: 16px; }
+.rs-pila {
+  align-self: end; display: flex; flex-direction: column-reverse; width: min(36px, 100%); height: var(--alto); min-height: 3px;
+  border-radius: 8px 8px 4px 4px; overflow: hidden; background: var(--borde);
+  transform-origin: bottom; animation: columna-crece .7s var(--salida) both;
+}
+.rs-dia:nth-child(2) .rs-pila { animation-delay: 40ms; } .rs-dia:nth-child(3) .rs-pila { animation-delay: 80ms; }
+.rs-dia:nth-child(4) .rs-pila { animation-delay: 120ms; } .rs-dia:nth-child(5) .rs-pila { animation-delay: 160ms; }
+.rs-dia:nth-child(6) .rs-pila { animation-delay: 200ms; } .rs-dia:nth-child(7) .rs-pila { animation-delay: 240ms; }
+.rs-pila span { display: block; min-height: 2px; }
+.rs-llamada { background: #2F7DF6; } .rs-whatsapp { background: #25D366; } .rs-matriz { background: #FCB400; } .rs-interaccion { background: #A78BFA; }
+.rs-etiqueta { font-size: 11.5px; color: var(--texto-3); text-transform: capitalize; }
+.rs-dia.hoy .rs-etiqueta { color: var(--texto); font-weight: 700; }
+.rs-leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--texto-2); }
+.rs-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.rs-leyenda i { width: 10px; height: 10px; border-radius: 3px; }
+.rs-tabla-marco { overflow-x: auto; border-radius: 14px; border: 1px solid var(--borde); }
+.rs-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rs-tabla th, .rs-tabla td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+.rs-tabla thead th { font-size: 11.5px; font-weight: 700; color: var(--texto-2); background: var(--campo); }
+.rs-tabla tbody th { text-align: left; font-weight: 650; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--texto); }
+.rs-tabla td { font-variant-numeric: tabular-nums; }
+.rs-tabla td.cero { color: var(--texto-3); }
+.rs-tabla tr:last-child th, .rs-tabla tr:last-child td { border-bottom: 0; }
+@media (max-width: 720px) {
+  .dialogo-resumen .dia-cifras { grid-template-columns: repeat(2, 1fr); }
+  .rs-dias { gap: 4px; padding: 10px 6px 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pestanas-personas, .asociado-viendo, .hi-item, .rs-pila, .boton-voz.escuchando { animation: none; }
+}
+@media print { .pestanas-personas, .asociado-viendo, .asociado-historial { display: none; } }

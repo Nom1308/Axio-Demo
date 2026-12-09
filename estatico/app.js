@@ -58,7 +58,7 @@
   let alCompletarCarga = null;  // búsqueda hecha a medias, a repetir cuando termine todo
   // La agenda del equipo: compromisos de pago, notas por asociado y fijados de esta persona
   // (ver «agenda del equipo»). Va aquí arriba porque la usan la ficha y los recientes.
-  let agenda = { cargada: false, configurada: true, compartida: true, yo: "", hoja: "", compromisos: [], notas: [], fijados: [] };
+  let agenda = { cargada: false, configurada: true, compartida: true, yo: "", hoja: "", compromisos: [], notas: [], fijados: [], gestiones: [] };
 
   // ------------------------------------------------------------------ utilidades
   function el(etiqueta, props, ...hijos) {
@@ -185,12 +185,18 @@
   }
 
   let temporizadorToast = null;
-  function toast(texto) {
+  // opciones: { accion: "Deshacer", alTocar() } agrega un botón y deja el aviso más tiempo.
+  function toast(texto, opciones) {
     const t = $("#toast");
     t.textContent = texto;
+    t.classList.toggle("toast-con-accion", Boolean(opciones && opciones.accion));
+    if (opciones && opciones.accion) {
+      t.append(el("button", { class: "toast-accion", type: "button", text: opciones.accion,
+        onclick: () => { t.hidden = true; clearTimeout(temporizadorToast); opciones.alTocar(); } }));
+    }
     t.hidden = false;
     clearTimeout(temporizadorToast);
-    temporizadorToast = setTimeout(() => { t.hidden = true; }, 2200);
+    temporizadorToast = setTimeout(() => { t.hidden = true; }, opciones && opciones.accion ? 7000 : 2200);
   }
 
   // navigator.clipboard solo existe con HTTPS (o en localhost). En una red interna por
@@ -755,10 +761,13 @@
     let fichaLeida = "";
     if (busqueda.asociado) {
       const ficha = pintarAsociado(busqueda.asociado);
-      zonaAsociado.append(ficha);
+      recordarPestana(busqueda.asociado);
+      const tira = tiraPestanas(busqueda.asociado);
+      zonaAsociado.append(...[tira, ficha].filter(Boolean));
       const frase = ficha.querySelector(".asociado-frase");
       fichaLeida = `Ficha de ${nombrePropio(busqueda.asociado.nombre) || "la persona"}: ${frase ? frase.textoPlano : ""}. `;
     }
+    vigilarPresencia(busqueda.asociado || null, busqueda.asociado && busqueda.asociado.nodoPresencia);
     // A los lectores de pantalla, solo en una búsqueda nueva (no al filtrar ni al sincronizar).
     const contar = animarEntradaAnterior && !quieto;
 
@@ -1033,7 +1042,7 @@
   let turnoDetalle = 0;
   async function abrirDetalleDe(url, origen) {
     const turno = ++turnoDetalle;
-    const pedido = apiJson(url).then((r) => ({ datos: r.datos }), (error) => ({ error }));
+    const pedido = pedirDetalle(url).then((r) => ({ datos: r.datos }), (error) => ({ error }));
     const pintar = (r) => turno !== turnoDetalle ? null : (r.error
       ? cuerpoDetalle.replaceChildren(avisoError(r.error, () => abrirDetalleDe(url, origen)))
       : pintarDetalle(r.datos));
@@ -1592,11 +1601,17 @@
     // Notas y compromisos del equipo sobre la persona (ver «agenda del equipo»). Se repintan
     // solos cuando la agenda cambia.
     const notasYCompromisos = bloqueAgenda(a);
+    // Lo que el equipo ya hizo con la persona (ver «bitácora del equipo»).
+    const historial = bloqueHistorial(a);
     a.repintarAgenda = () => {
       notasYCompromisos.repintar();
+      historial.repintar();
       cabecera.querySelectorAll(".boton-fijar").forEach((b) => b.repintar());
     };
-    return el("section", { class: "asociado" + (enMora ? " asociado-con-mora" : "") }, membrete, cabecera, frase, notasYCompromisos,
+    // «Ana también está viendo a esta persona» (ver vigilarPresencia).
+    const viendo = el("p", { class: "asociado-viendo", role: "status", hidden: true });
+    a.nodoPresencia = viendo;
+    return el("section", { class: "asociado" + (enMora ? " asociado-con-mora" : "") }, membrete, cabecera, viendo, frase, notasYCompromisos, historial,
       el("div", { class: "asociado-resumen" },
         el("h3", { class: "asociado-titulo" }, titulo),
         enMora ? el("span", { class: "asociado-mora", text: `🔴 ${enMora} en mora` }) : null,
@@ -2321,6 +2336,15 @@
     tabla.addEventListener("keydown", (ev) => {
       const tr = ev.target.closest("tbody tr[data-p]");
       if (tr && ev.key === "Enter") abrirDetalleDe(`/api/tabla/detalle/${tr.dataset.p}`, tr);
+    });
+    // El detalle se pide al pasar el mouse (ver «el detalle, pedido antes del clic»).
+    tabla.addEventListener("pointerover", (ev) => {
+      const tr = ev.target.closest("tbody tr[data-p]");
+      if (tr && ev.pointerType === "mouse") precargarDetalle(`/api/tabla/detalle/${tr.dataset.p}`);
+    });
+    tabla.addEventListener("pointerdown", (ev) => {
+      const tr = ev.target.closest("tbody tr[data-p]");
+      if (tr) precargarDetalle(`/api/tabla/detalle/${tr.dataset.p}`, true);
     });
     ventanaTabla.querySelector(".tc-cuerpo").replaceChildren(tabla, el("p", { class: "tc-vacio", hidden: true }));
   }
@@ -3170,6 +3194,7 @@
       ES_ADMIN ? { icono: "↻", titulo: "Refrescar datos", detalle: "Vuelve a descargar todas las hojas", accion: refrescar } : null,
       { icono: "🗓", titulo: "Tu día", detalle: "A quién buscaste hoy y qué hiciste", claves: "resumen dia hoy actividad", accion: () => mostrarTuDia() },
       { icono: "🤝", titulo: "Agenda de compromisos", detalle: "Tecla A · promesas de pago de hoy, vencidas y próximas", claves: "agenda compromisos promesas pago vencidas", accion: () => mostrarAgenda() },
+      { icono: "📊", titulo: "Resumen de la semana", detalle: "Tecla R · gestiones del equipo, promesas y lo recuperado", claves: "resumen semana semanal estadisticas equipo rendimiento", accion: () => mostrarResumen() },
       a ? { icono: "★", titulo: estaFijado(a.cedula_limpia) ? `Quitar a ${nombrePropio(a.nombre) || "la persona"} de los fijados` : `Fijar a ${nombrePropio(a.nombre) || "la persona"}`,
         detalle: "Tecla F · queda a mano debajo del buscador", claves: "fijar favorito estrella seguir", accion: () => alternarFijado(a.cedula_limpia, a.nombre) } : null,
       a ? { icono: "🔗", titulo: `Copiar el enlace a la ficha de ${nombrePropio(a.nombre) || "la persona"}`, claves: "enlace compartir link url",
@@ -3326,7 +3351,7 @@
       const a = busqueda && busqueda.asociado;
       const accion = ev.key === "?" ? mostrarAtajos : ev.key === "d" ? () => mostrarTuDia() : ev.key === "l" && a ? () => abrirLlamada(a) : ev.key === "i" && a ? () => abrirInteraccion(a)
         : ev.key === "n" && lista ? () => moverEnLista(1, true) : ev.key === "g" && lista ? gestionadaYSiguiente
-        : ev.key === "v" ? () => abrirBuscarVarias() : ev.key === "a" ? () => mostrarAgenda()
+        : ev.key === "v" ? () => abrirBuscarVarias() : ev.key === "a" ? () => mostrarAgenda() : ev.key === "r" ? () => mostrarResumen()
         : ev.key === "f" && a ? () => alternarFijado(a.cedula_limpia, a.nombre)
         : ev.key === "j" ? () => (lista && !dentroDeTabla(ev.target) ? moverEnLista(1, false) : moverEntreFilas(1))
         : ev.key === "k" ? () => (lista && !dentroDeTabla(ev.target) ? moverEnLista(-1, false) : moverEntreFilas(-1))
@@ -3478,6 +3503,7 @@
     (p ? p.acciones : d.otras).push(registro);
     guardarDia(d);
     if (dialogoDia.open) mostrarTuDia();
+    if (limpia) alAnotarAccion(accion, limpia);
   }
   // El visor de hojas y «Gestionar en la Matriz» (versión de navegador) avisan por aquí.
   window.addEventListener("axio-actividad", (ev) => { if (ev.detail && ev.detail.tipo) anotarAccion(ev.detail, ev.detail.cedula); });
@@ -3706,7 +3732,8 @@
       ...Object.entries(RESULTADOS_LLAMADA).map(([clave, r]) => el("button", { class: "ll-boton ll-" + clave, type: "button", "data-resultado": clave,
         onclick: () => (clave === "promesa" ? pedirPromesa() : anotar(clave)) },
         el("span", { class: "ll-icono", "aria-hidden": "true", text: r.icono }), el("span", { text: r.texto }), el("kbd", { text: r.tecla }))));
-    zonaResultado.append(botonesResultado, nota);
+    const filaNota = el("div", { class: "ll-nota-fila" }, nota, botonVoz(nota));
+    zonaResultado.append(botonesResultado, filaNota);
 
     function pedirPromesa() {
       const manana = new Date(Date.now() + 86400000);
@@ -3724,9 +3751,9 @@
         el("div", { class: "ll-promesa" },
           el("label", null, el("span", { text: "Valor" }), monto),
           el("label", null, el("span", { text: "Fecha" }), fecha)),
-        nota,
+        filaNota,
         el("div", { class: "ll-acciones" },
-          el("button", { class: "boton boton-chico", type: "button", text: "← Volver", onclick: () => zonaResultado.replaceChildren(botonesResultado, nota) }),
+          el("button", { class: "boton boton-chico", type: "button", text: "← Volver", onclick: () => zonaResultado.replaceChildren(botonesResultado, filaNota) }),
           el("button", { class: "boton boton-principal boton-chico", type: "button", text: "Anotar la promesa", onclick: guardar })));
       monto.focus();
     }
@@ -3971,7 +3998,7 @@
       el("div", { class: "dialogo-axio-cuerpo atajos-grupos" },
         grupo("En toda la página", [
           [["/"], "Ir al buscador"], [["Ctrl", "K"], "Paleta de comandos"], [["Ctrl", "Shift", "H"], "Ocultar la pantalla"],
-          [["D"], "Tu día"], [["A"], "Agenda de compromisos"], [["V"], "Buscar varias cédulas"], [["?"], "Ver estos atajos"], [["Esc"], "Cerrar ventanas y menús"]]),
+          [["D"], "Tu día"], [["A"], "Agenda de compromisos"], [["R"], "Resumen de la semana"], [["V"], "Buscar varias cédulas"], [["?"], "Ver estos atajos"], [["Esc"], "Cerrar ventanas y menús"]]),
         grupo("Con una persona en pantalla", [
           [["I"], "Iniciar interacción (app de Corpentunida)"], [["L"], "Modo llamada"], [["1", "2", "3", "4"], "Resultado de la llamada (en el modo llamada)"],
           [["F"], "Fijarla (o quitarla) de los accesos rápidos"],
@@ -4766,7 +4793,7 @@
     agenda = {
       cargada: true, configurada: d.configurada !== false, compartida: d.compartida !== false, yo: d.yo || "", hoja: d.hoja || "",
       compromisos: Array.isArray(d.compromisos) ? d.compromisos : [], notas: Array.isArray(d.notas) ? d.notas : [],
-      fijados: Array.isArray(d.fijados) ? d.fijados : [],
+      fijados: Array.isArray(d.fijados) ? d.fijados : [], gestiones: Array.isArray(d.gestiones) ? d.gestiones : [],
     };
     agendaCambio();
   }
@@ -4778,7 +4805,10 @@
     if (a && a.repintarAgenda) a.repintarAgenda();
     pintarBotonAgenda();
     if (dialogoAgenda.open) pintarAgenda();
+    if (dialogoResumen.open) pintarResumen();
     avisarAgenda();
+    tituloEnReposo();
+    avisarPromesasDeHoy();
   }
 
   // Quién anota: el nombre que se ve en la barra (la cuenta de Google en la versión de navegador).
@@ -4786,14 +4816,14 @@
 
   // accion: compromiso | estado | nota | borrar_nota | fijar | desfijar. Devuelve true si se
   // guardó. mensaje: lo que dice el aviso al guardar (nada si se omite).
-  async function cambiarAgenda(accion, datos, mensaje) {
+  async function cambiarAgenda(accion, datos, mensaje, deshacer) {
     try {
       const { datos: d } = await apiJson("/api/agenda", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ accion, autor_nombre: nombreQuien(), ...datos }),
       });
       ponerAgenda(d);
-      if (mensaje) toast(mensaje);
+      if (mensaje) toast(mensaje, deshacer ? { accion: "↶ Deshacer", alTocar: deshacer } : null);
       vibrar();
       return true;
     } catch (e) {
@@ -4875,7 +4905,8 @@
   function tarjetaCompromiso(c, conPersona, a) {
     const estado = estadoCompromiso(c);
     const marcar = (nuevo, texto) => el("button", { class: "boton boton-chico ag-" + nuevo, type: "button", text: texto,
-      onclick: (ev) => { ev.currentTarget.disabled = true; cambiarAgenda("estado", { id: c.id, estado: nuevo }, nuevo === "cumplida" ? "✓ Marcado como cumplido." : nuevo === "incumplida" ? "Marcado como incumplido." : "Compromiso pendiente otra vez."); } });
+      onclick: (ev) => { ev.currentTarget.disabled = true; cambiarAgenda("estado", { id: c.id, estado: nuevo }, nuevo === "cumplida" ? "✓ Marcado como cumplido." : nuevo === "incumplida" ? "Marcado como incumplido." : "Compromiso pendiente otra vez.",
+        () => cambiarAgenda("estado", { id: c.id, estado: c.estado }, "Listo: quedó como estaba.")); } });
     // Si la persona consignó después de prometer, se avisa (no se marca solo: puede ser otro pago).
     const desde = String(c.creado || "").slice(0, 10);
     const pago = c.estado === "pendiente" && a ? (a.pagos || []).filter((p) => p.fecha && p.fecha >= desde).pop() : null;
@@ -4953,7 +4984,8 @@
           el("span", { class: "ag-nota-texto", text: n.texto }),
           el("span", { class: "ag-autor", text: `${autorDe(n)} · ${haceCuanto(n.creado)}` }),
           n.autor === agenda.yo ? el("button", { class: "boton boton-texto ag-borrar", type: "button", title: "Borrar mi nota", "aria-label": "Borrar la nota",
-            text: "✕", onclick: (ev) => { ev.currentTarget.disabled = true; cambiarAgenda("borrar_nota", { id: n.id }, "Nota borrada."); } }) : null)))
+            text: "✕", onclick: (ev) => { ev.currentTarget.disabled = true; cambiarAgenda("borrar_nota", { id: n.id }, "Nota borrada.",
+              () => cambiarAgenda("restaurar_nota", { id: n.id }, "La nota volvió.")); } }) : null)))
         : null;
       const cuenta = [pendientes.length ? plural(pendientes.length, "compromiso", "compromisos") : null, notas.length ? plural(notas.length, "nota", "notas") : null].filter(Boolean).join(" · ");
       const escribiaNota = document.activeElement && document.activeElement.classList.contains("ag-campo-nota") && caja.contains(document.activeElement);
@@ -4969,7 +5001,7 @@
         ...pendientes.map((c) => tarjetaCompromiso(c, false, a)),
         resuelto && !pendientes.length ? tarjetaCompromiso(resuelto, false, a) : null,
         listaNotas,
-        campoNota,
+        el("div", { class: "ag-nota-fila" }, campoNota, botonVoz(campoNota)),
         !agenda.cargada ? (agenda.error
           ? el("p", { class: "ag-pie ag-pie-ambar", text: `⚠️ No pude leer la agenda del equipo: ${agenda.error}. Lo vuelvo a intentar en unos minutos.` })
           : el("p", { class: "ag-pie", text: "Cargando las notas del equipo…" }))
@@ -5085,6 +5117,388 @@
   // La agenda se pone al día sola cada pocos minutos y al volver a la pestaña.
   setInterval(() => { if (!document.hidden) cargarAgenda(); }, MS_REFRESCAR_AGENDA);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultimaAgenda > 60000) cargarAgenda(); });
+
+  // ------------------------------------------------------------------ bitácora del equipo
+  // Lo que se hace con cada persona (una llamada y cómo terminó, un WhatsApp, una gestión en
+  // la Matriz, una interacción) queda también en la agenda del equipo, no solo en «Tu día»:
+  // así se arma el historial de la ficha («Qué se hizo») y el resumen de la semana. En el
+  // servidor, en agenda_web.json; en la versión de navegador, en la hoja de la agenda.
+  const TIPOS_BITACORA = {
+    llamada: { icono: "📞", texto: "Llamada" },
+    whatsapp: { icono: "💬", texto: "WhatsApp" },
+    matriz: { icono: "🧾", texto: "Gestión en la Matriz" },
+    interaccion: { icono: "🤝", texto: "Interacción en la app" },
+  };
+  const RESULTADOS_BITACORA = {
+    contesto: "contestó", no_contesto: "no contestó", promesa: "prometió pagar", equivocado: "número equivocado",
+    respondio: "respondió", no_respondio: "no respondió",
+  };
+  const historiales = new Map();   // cédula -> { hora, promesa } (el historial completo de la persona)
+
+  function nombreDeCedula(cedula) {
+    const a = busqueda && busqueda.asociado;
+    if (a && a.cedula_limpia === cedula) return a.nombre || "";
+    const p = leerDia().personas.find((x) => x.cedula_limpia === cedula);
+    return (p && p.nombre) || "";
+  }
+
+  // Sin aviso: es un registro de fondo. Si falla, queda en «Tu día» y no se insiste.
+  async function anotarEnBitacora(tipo, cedula, datos = {}) {
+    if (!TIPOS_BITACORA[tipo] || !/^\d{5,12}$/.test(String(cedula || ""))) return;
+    try {
+      const { datos: d } = await apiJson("/api/agenda", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion: "gestion", tipo, cedula, nombre: datos.nombre || nombreDeCedula(cedula),
+          resultado: datos.resultado || "", texto: datos.texto || "", autor_nombre: nombreQuien() }),
+      });
+      historiales.delete(cedula);
+      ponerAgenda(d);
+    } catch (_) { /* queda en «Tu día» */ }
+  }
+
+  // El historial completo de una persona (las gestiones de la agenda solo traen la última semana).
+  function historialDe(cedula) {
+    const guardado = historiales.get(cedula);
+    if (guardado && Date.now() - guardado.hora < 60000) return guardado.promesa;
+    const promesa = apiJson("/api/agenda?cedula=" + encodeURIComponent(cedula))
+      .then(({ datos }) => (datos.historial && datos.historial.gestiones) || []);
+    promesa.catch(() => historiales.delete(cedula));
+    historiales.set(cedula, { hora: Date.now(), promesa });
+    return promesa;
+  }
+
+  // ---- «Qué se hizo»: el historial en la ficha
+  // Todo lo del equipo con la persona en una línea de tiempo: gestiones, notas y compromisos
+  // (anotados y resueltos), lo más nuevo arriba. Arriba de todo, si alguien la gestionó hace
+  // poco, se dice («Ana la llamó hace 20 min»), para no llamarla dos veces.
+  const MS_RECIENTE = 4 * 3600000;
+  function eventosDe(cedula, gestiones) {
+    const ev = [];
+    for (const g of gestiones) {
+      const t = TIPOS_BITACORA[g.tipo] || { icono: "•", texto: "Gestión" };
+      ev.push({ cuando: g.creado, icono: t.icono, clase: "hi-" + g.tipo, quien: autorDe(g), mio: g.autor === agenda.yo, id: g.id, gestion: true,
+        texto: t.texto + (g.resultado ? " · " + (RESULTADOS_BITACORA[g.resultado] || g.resultado) : ""), nota: g.texto });
+    }
+    for (const n of notasDe(cedula)) ev.push({ cuando: n.creado, icono: "📝", clase: "hi-nota", quien: autorDe(n), texto: "Nota", nota: n.texto });
+    for (const c of agenda.compromisos.filter((x) => x.cedula === cedula)) {
+      ev.push({ cuando: c.creado, icono: "🤝", clase: "hi-promesa", quien: autorDe(c),
+        texto: `Promesa: ${c.monto ? pesos(c.monto) : "un pago"} el ${fechaPromesa(c.fecha)}`, nota: c.nota });
+      if (c.estado !== "pendiente" && c.actualizado) {
+        ev.push({ cuando: c.actualizado, icono: c.estado === "cumplida" ? "✓" : "✗", clase: "hi-" + c.estado,
+          quien: c.actualizado_por === agenda.yo ? "tú" : c.actualizado_por || "alguien",
+          texto: c.estado === "cumplida" ? "Cumplió la promesa" : "No cumplió la promesa" });
+      }
+    }
+    return ev.filter((e) => e.cuando).sort((x, y) => String(y.cuando).localeCompare(String(x.cuando)));
+  }
+
+  function bloqueHistorial(a) {
+    const caja = el("section", { class: "asociado-historial", "aria-label": "Historial con la persona" });
+    let abierto = false;
+    let gestiones = null;   // null: cargando
+    let error = false;
+    const VISIBLES = 4;
+    caja.repintar = () => {
+      // Mientras llega el historial completo, las de la semana (vienen con la agenda).
+      const lista = gestiones || (agenda.gestiones || []).filter((g) => g.cedula === a.cedula_limpia);
+      const eventos = eventosDe(a.cedula_limpia, lista);
+      const ultimo = eventos.find((e) => e.gestion);
+      // Solo si fue otra persona del equipo: lo propio ya se sabe.
+      const reciente = ultimo && !ultimo.mio && Date.now() - new Date(ultimo.cuando).getTime() < MS_RECIENTE;
+      const mostrar = abierto ? eventos : eventos.slice(0, VISIBLES);
+      caja.classList.toggle("hi-vacio", !eventos.length);
+      caja.replaceChildren(...[
+        el("div", { class: "hi-cabecera" },
+          el("strong", { class: "hi-titulo", text: "🕘 Qué se hizo" }),
+          eventos.length ? el("span", { class: "hi-cuenta", text: plural(eventos.length, "registro", "registros") }) : null,
+          reciente ? el("span", { class: "hi-aviso", text: `${ultimo.quien}: ${ultimo.texto.toLowerCase()} ${haceCuanto(ultimo.cuando)}` }) : null),
+        eventos.length ? el("ol", { class: "hi-lista" }, ...mostrar.map((e) => el("li", { class: "hi-item " + e.clase },
+          el("span", { class: "hi-icono", "aria-hidden": "true", text: e.icono }),
+          el("div", { class: "hi-textos" },
+            el("span", { class: "hi-que", text: e.texto }),
+            e.nota ? el("span", { class: "hi-nota", text: "«" + e.nota + "»" }) : null,
+            el("span", { class: "hi-autor", text: `${e.quien} · ${haceCuanto(e.cuando)}` })),
+          e.gestion && e.mio ? el("button", { class: "boton boton-texto hi-quitar", type: "button", title: "Quitar este registro (lo anotaste tú)", "aria-label": "Quitar el registro",
+            text: "✕", onclick: async (ev) => {
+              ev.currentTarget.disabled = true;
+              if (await cambiarAgenda("borrar_gestion", { id: e.id }, "Registro quitado del historial.")) { historiales.delete(a.cedula_limpia); recargar(); }
+            } }) : null))) : null,
+        eventos.length > VISIBLES ? el("button", { class: "boton boton-texto hi-mas", type: "button",
+          text: abierto ? "Ver menos" : `Ver todo (${eventos.length})`, onclick: () => { abierto = !abierto; caja.repintar(); } }) : null,
+        !eventos.length ? el("p", { class: "hi-pie", text: gestiones === null && !error ? "Buscando lo que se ha hecho con esta persona…"
+          : "Todavía no hay nada anotado. Las llamadas, los WhatsApp y las gestiones quedan aquí para todo el equipo." }) : null,
+        error ? el("p", { class: "hi-pie ag-pie-ambar", text: "⚠️ No pude traer el historial completo; se ve lo de esta semana." }) : null].filter(Boolean));
+    };
+    function recargar() {
+      historialDe(a.cedula_limpia).then((g) => { gestiones = g; error = false; caja.repintar(); }, () => { error = true; caja.repintar(); });
+    }
+    caja.recargar = recargar;
+    caja.repintar();
+    recargar();
+    return caja;
+  }
+
+  // ---- quién más está viendo a la persona
+  // Mientras una ficha está a la vista, la página avisa cada 45 s; si otra persona del equipo
+  // tiene abierta la misma, aparece «👀 Ana también está viendo a esta persona». En el
+  // servidor vive solo en memoria; en la versión de navegador, en la hoja de la agenda.
+  const MS_PRESENCIA = 45000;
+  let presencia = { cedula: null, otros: [], reloj: null, nodo: null };
+  async function avisarPresencia(cedula) {
+    try {
+      const { datos } = await apiJson("/api/viendo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cedula: cedula || null, autor_nombre: nombreQuien() }), tiempo: 15000,
+      });
+      if (cedula !== presencia.cedula) return;
+      presencia.otros = Array.isArray(datos.otros) ? datos.otros : [];
+      pintarPresencia();
+    } catch (_) { /* sin aviso: no es indispensable */ }
+  }
+  function pintarPresencia() {
+    const nodo = presencia.nodo;
+    if (!nodo || !nodo.isConnected) return;
+    const otros = presencia.otros.map((o) => String(o.nombre || o.usuario || "").split(/\s+/)[0]).filter(Boolean);
+    nodo.hidden = !otros.length;
+    if (!otros.length) { nodo.replaceChildren(); return; }
+    const quienes = otros.length === 1 ? otros[0] : otros.slice(0, -1).join(", ") + " y " + otros.at(-1);
+    nodo.replaceChildren(el("span", { class: "av-ojos", "aria-hidden": "true", text: "👀" }),
+      el("span", { text: `${quienes} también ${otros.length === 1 ? "está" : "están"} viendo a esta persona. Pónganse de acuerdo antes de llamarla.` }));
+  }
+  function vigilarPresencia(a, nodo) {
+    const cedula = (a && a.cedula_limpia) || null;
+    if (nodo) presencia.nodo = nodo;
+    if (cedula === presencia.cedula) { pintarPresencia(); return; }
+    clearInterval(presencia.reloj);
+    const habia = presencia.cedula;
+    presencia = { ...presencia, cedula, otros: [], reloj: null };
+    if (!cedula) { if (habia) avisarPresencia(null); return; }
+    avisarPresencia(cedula);
+    presencia.reloj = setInterval(() => { if (!document.hidden) avisarPresencia(presencia.cedula); }, MS_PRESENCIA);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && presencia.cedula) avisarPresencia(presencia.cedula); });
+  window.addEventListener("pagehide", () => { if (presencia.cedula) { presencia.cedula = null; avisarPresencia(null); } });
+
+  // ---- personas abiertas, como pestañas
+  // Las últimas fichas abiertas en esta pestaña, en una tira arriba de la ficha: se salta
+  // entre ellas sin volver a buscar (sirve cuando alguien llama mientras se atiende a otra).
+  const CLAVE_PESTANAS = "axio_pestanas";
+  const MAX_PESTANAS = 6;
+  function leerPestanas() {
+    try { const l = JSON.parse(sessionStorage.getItem(CLAVE_PESTANAS)); return Array.isArray(l) ? l : []; } catch (_) { return []; }
+  }
+  function guardarPestanas(l) { try { sessionStorage.setItem(CLAVE_PESTANAS, JSON.stringify(l)); } catch (_) { /* sin almacenamiento */ } }
+  function recordarPestana(a) {
+    if (!a || !a.cedula_limpia) return;
+    const l = leerPestanas();
+    const i = l.findIndex((p) => p.cedula === a.cedula_limpia);
+    const p = { cedula: a.cedula_limpia, nombre: a.nombre || "", mora: Boolean(creditosDe(a).some((x) => x.estado.mora)) };
+    if (i >= 0) l[i] = p; else { l.push(p); while (l.length > MAX_PESTANAS) l.shift(); }
+    guardarPestanas(l);
+  }
+  function tiraPestanas(actual) {
+    const l = leerPestanas();
+    if (l.length < 2) return null;
+    const ir = (cedula) => { campo.value = cedula; buscar(); };
+    const tira = el("nav", { class: "pestanas-personas", "aria-label": "Personas abiertas" },
+      ...l.map((p) => {
+        const activa = actual && p.cedula === actual.cedula_limpia;
+        const nombre = nombrePropio(p.nombre) || "CC " + formatoMiles.format(Number(p.cedula));
+        return el("div", { class: "pp-pestana" + (activa ? " activa" : "") + (p.mora ? " pp-mora" : "") },
+          el("button", { class: "pp-ir", type: "button", title: `${nombre} · CC ${formatoMiles.format(Number(p.cedula))}`, "aria-current": activa ? "page" : null,
+            onclick: () => { if (!activa) ir(p.cedula); } },
+          el("span", { class: "pp-inicial", "aria-hidden": "true", text: iniciales(p.nombre) || "#" }),
+          el("span", { class: "pp-nombre", text: nombre.split(" ").slice(0, 2).join(" ") })),
+          el("button", { class: "pp-cerrar", type: "button", "aria-label": "Cerrar " + nombre, title: "Quitar de las personas abiertas", text: "✕",
+            onclick: () => {
+              const quedan = leerPestanas().filter((x) => x.cedula !== p.cedula);
+              guardarPestanas(quedan);
+              if (activa && quedan.length) ir(quedan.at(-1).cedula);
+              else { const nueva = tiraPestanas(actual); if (nueva) tira.replaceWith(nueva); else tira.remove(); }
+            } }));
+      }));
+    return tira;
+  }
+
+  // ---- después de un WhatsApp: ¿cómo terminó?
+  // Al volver a Axio tras abrir WhatsApp, una barrita pregunta el resultado en un toque. Lo
+  // que se elija queda en el historial de la persona (si se cierra, queda «WhatsApp» solo).
+  const preguntaWhatsapp = el("div", { class: "oferta-portapapeles pregunta-resultado", role: "status", hidden: true });
+  document.body.append(preguntaWhatsapp);
+  let whatsappPendiente = null;
+  function cerrarPreguntaWhatsapp(resultado) {
+    const p = whatsappPendiente;
+    whatsappPendiente = null;
+    preguntaWhatsapp.hidden = true;
+    if (!p) return;
+    clearTimeout(p.reloj);
+    anotarEnBitacora("whatsapp", p.cedula, { nombre: p.nombre, resultado: resultado || "", texto: p.plantilla || "" });
+    if (resultado === "promesa") {
+      const a = busqueda && busqueda.asociado;
+      toast(a && a.cedula_limpia === p.cedula ? "🤝 Anota el valor y la fecha en «+ Compromiso» de la ficha." : "Anotado: prometió pagar.");
+    } else if (resultado) toast("Anotado en el historial.");
+  }
+  function preguntarWhatsapp() {
+    const p = whatsappPendiente;
+    if (!p || p.preguntado || Date.now() - p.hora < 2500) return;
+    p.preguntado = true;
+    const nombre = nombrePropio(p.nombre).split(" ")[0] || "la persona";
+    const opcion = (clave, texto) => el("button", { class: "boton boton-chico", type: "button", text: texto, onclick: () => cerrarPreguntaWhatsapp(clave) });
+    preguntaWhatsapp.replaceChildren(
+      el("span", { class: "oferta-texto" }, "💬 ", el("strong", { text: `¿Cómo te fue con ${nombre} por WhatsApp?` })),
+      el("div", { class: "pr-opciones" }, opcion("respondio", "Respondió"), opcion("no_respondio", "No respondió"), opcion("promesa", "🤝 Prometió pagar")),
+      el("button", { class: "boton boton-texto oferta-cerrar", type: "button", "aria-label": "Sin resultado", title: "Anotar solo que se escribió", text: "✕", onclick: () => cerrarPreguntaWhatsapp("") }));
+    preguntaWhatsapp.hidden = false;
+    p.reloj = setTimeout(() => cerrarPreguntaWhatsapp(""), 30000);
+  }
+  function esperarResultadoWhatsapp(cedula, plantilla) {
+    if (whatsappPendiente) cerrarPreguntaWhatsapp("");
+    whatsappPendiente = { cedula, nombre: nombreDeCedula(cedula), plantilla, hora: Date.now(), preguntado: false };
+    // Si en 3 minutos no volvió (o se quedó en Axio con WhatsApp en otra ventana), se pregunta igual.
+    whatsappPendiente.reloj = setTimeout(preguntarWhatsapp, 180000);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) preguntarWhatsapp(); });
+  window.addEventListener("focus", () => setTimeout(preguntarWhatsapp, 300));
+  window.addEventListener("pagehide", () => { if (whatsappPendiente) cerrarPreguntaWhatsapp(""); });
+
+  // Lo de «Tu día» que también va a la bitácora del equipo (ver anotarAccion).
+  function alAnotarAccion(accion, cedula) {
+    const c = soloDigitos(cedula);
+    if (!c) return;
+    if (accion.tipo === "whatsapp") esperarResultadoWhatsapp(c, accion.plantilla);
+    else if (accion.tipo === "llamada") anotarEnBitacora("llamada", c, { resultado: accion.resultado, texto: accion.nota || "" });
+    else if (accion.tipo === "matriz" || accion.tipo === "interaccion") anotarEnBitacora(accion.tipo, c, { texto: accion.tipo === "matriz" ? accion.texto || "" : "" });
+  }
+
+  // ---- notas por voz
+  // Un micrófono al lado de las notas: se dicta en vez de escribir (el navegador convierte la
+  // voz en texto; en Chrome lo hace el servicio de voz de Google). Solo aparece si el
+  // navegador sabe hacerlo.
+  const Reconocedor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function botonVoz(campoTexto) {
+    if (!Reconocedor) return null;
+    let rec = null;
+    const boton = el("button", { class: "boton boton-chico boton-voz", type: "button", "aria-label": "Dictar la nota", "aria-pressed": "false",
+      title: "Dictar la nota con la voz (otra vez para terminar)" });
+    boton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+    const parar = () => { if (rec) { try { rec.stop(); } catch (_) { /* ya paró */ } } };
+    boton.addEventListener("click", () => {
+      if (rec) { parar(); return; }
+      rec = new Reconocedor();
+      rec.lang = "es-CO";
+      rec.interimResults = true;
+      rec.continuous = false;
+      const base = campoTexto.value.trim();
+      rec.onresult = (ev) => {
+        const dicho = Array.from(ev.results).map((r) => r[0].transcript).join(" ").trim();
+        campoTexto.value = (base ? base + " " : "") + dicho;
+        campoTexto.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      rec.onerror = (ev) => {
+        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("El navegador no dio permiso para usar el micrófono.");
+        else if (ev.error === "no-speech") toast("No te escuché. Toca el micrófono y habla.");
+        else if (ev.error === "network") toast("El dictado necesita internet.");
+      };
+      rec.onend = () => { rec = null; boton.classList.remove("escuchando"); boton.setAttribute("aria-pressed", "false"); campoTexto.focus(); };
+      try {
+        rec.start();
+        boton.classList.add("escuchando");
+        boton.setAttribute("aria-pressed", "true");
+      } catch (_) { rec = null; }
+    });
+    return boton;
+  }
+
+  // ---- resumen de la semana (tecla R)
+  // Los últimos 7 días del equipo, con lo que hay en la agenda: cuántas gestiones hizo cada
+  // quien y de qué tipo, las promesas anotadas y cuánto se cumplió.
+  const dialogoResumen = el("dialog", { class: "dialogo-axio dialogo-resumen", "aria-labelledby": "resumen-titulo" });
+  document.body.append(dialogoResumen);
+  dialogoResumen.addEventListener("click", (ev) => { if (ev.target === dialogoResumen || ev.target.closest("[data-cerrar]")) dialogoResumen.close(); });
+  function mostrarResumen() {
+    pintarResumen();
+    if (!dialogoResumen.open) dialogoResumen.showModal();
+    cargarAgenda();
+  }
+  function pintarResumen() {
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(hoy); d.setDate(d.getDate() - 6 + i); return isoDe(d); });
+    const desde = dias[0];
+    const enSemana = (iso) => String(iso || "").slice(0, 10) >= desde;
+    const gestiones = (agenda.gestiones || []).filter((g) => enSemana(g.creado));
+    const anotadas = agenda.compromisos.filter((c) => enSemana(c.creado));
+    const cumplidas = agenda.compromisos.filter((c) => c.estado === "cumplida" && enSemana(c.actualizado));
+    const recuperado = cumplidas.reduce((s, c) => s + (Number(c.monto) || 0), 0);
+    const llamadas = gestiones.filter((g) => g.tipo === "llamada");
+    const contestaron = llamadas.filter((g) => g.resultado === "contesto" || g.resultado === "promesa").length;
+    const cifra = (n, etiqueta, detalle, clase) => el("div", { class: "dia-cifra " + (clase || "") + (n ? "" : " cero") },
+      el("strong", { text: typeof n === "number" ? formatoMiles.format(n) : n }), el("span", { text: etiqueta }), detalle ? el("em", { text: detalle }) : null);
+    // Una columna por día, apilada por tipo.
+    const porDia = dias.map((d) => gestiones.filter((g) => String(g.creado).slice(0, 10) === d));
+    const maximo = Math.max(1, ...porDia.map((l) => l.length));
+    const columnas = el("div", { class: "rs-dias", role: "img", "aria-label": "Gestiones por día: " + dias.map((d, i) => `${fechaCorta(aFecha(d))}: ${porDia[i].length}`).join(", ") },
+      ...dias.map((d, i) => {
+        const l = porDia[i];
+        const f = aFecha(d);
+        return el("div", { class: "rs-dia" + (d === isoDe(hoy) ? " hoy" : "") },
+          el("span", { class: "rs-n", text: l.length ? String(l.length) : "" }),
+          el("div", { class: "rs-pila", style: `--alto:${(l.length / maximo) * 100}%` },
+            ...Object.keys(TIPOS_BITACORA).map((t) => { const n = l.filter((g) => g.tipo === t).length; return n ? el("span", { class: "rs-" + t, style: `flex:${n}` }) : null; }).filter(Boolean)),
+          el("span", { class: "rs-etiqueta", text: f ? f.toLocaleDateString("es-CO", { weekday: "short" }).replace(".", "") : "" }));
+      }));
+    // Por persona del equipo.
+    const personas = new Map();
+    const de = (autor, nombre) => {
+      if (!personas.has(autor)) personas.set(autor, { nombre: autor === agenda.yo ? "Tú" : nombre || autor, llamada: 0, whatsapp: 0, matriz: 0, interaccion: 0, promesas: 0, cumplidas: 0, total: 0 });
+      return personas.get(autor);
+    };
+    for (const g of gestiones) { const p = de(g.autor, g.autor_nombre); if (g.tipo in p) p[g.tipo]++; p.total++; }
+    for (const c of anotadas) de(c.autor, c.autor_nombre).promesas++;
+    for (const c of cumplidas) de(c.autor, c.autor_nombre).cumplidas++;
+    const filas = [...personas.values()].sort((x, y) => y.total - x.total || y.promesas - x.promesas);
+    const tabla = filas.length ? el("table", { class: "rs-tabla" },
+      el("thead", null, el("tr", null, ...["", "📞 Llamadas", "💬 WhatsApp", "🧾 Matriz", "🤝 App", "Promesas", "Cumplidas"].map((t) => el("th", { text: t })))),
+      el("tbody", null, ...filas.map((p) => el("tr", null,
+        el("th", { text: p.nombre }), ...[p.llamada, p.whatsapp, p.matriz, p.interaccion, p.promesas, p.cumplidas].map((n) => el("td", { class: n ? null : "cero", text: String(n) })))))) : null;
+    dialogoResumen.replaceChildren(
+      el("div", { class: "dialogo-axio-cabecera" },
+        el("div", null, el("h2", { id: "resumen-titulo", text: "Resumen de la semana" }),
+          el("span", { class: "dialogo-axio-sub", text: `Del ${fechaCorta(aFecha(desde))} a hoy · lo que el equipo anotó en Axio` })),
+        el("button", { class: "boton boton-texto boton-cerrar", type: "button", "aria-label": "Cerrar", "data-cerrar": "", text: "✕" })),
+      el("div", { class: "dialogo-axio-cuerpo" },
+        el("div", { class: "dia-cifras" },
+          cifra(gestiones.length, gestiones.length === 1 ? "gestión" : "gestiones", llamadas.length ? `${plural(llamadas.length, "llamada", "llamadas")}, ${Math.round((contestaron / llamadas.length) * 100)} % contestó` : null),
+          cifra(anotadas.length, anotadas.length === 1 ? "promesa anotada" : "promesas anotadas"),
+          cifra(cumplidas.length, cumplidas.length === 1 ? "promesa cumplida" : "promesas cumplidas", null, "rs-cifra-ok"),
+          cifra(recuperado ? pesos(recuperado) : 0, "recuperado en promesas", null, "rs-cifra-ok")),
+        el("section", { class: "rs-bloque" }, el("h3", { text: "Gestiones por día" }), columnas,
+          el("div", { class: "rs-leyenda" }, ...Object.entries(TIPOS_BITACORA).map(([t, x]) => el("span", null, el("i", { class: "rs-" + t }), x.texto)))),
+        tabla ? el("section", { class: "rs-bloque" }, el("h3", { text: "Por persona del equipo" }), el("div", { class: "rs-tabla-marco" }, tabla))
+          : el("p", { class: "dia-vacio", text: agenda.cargada ? "Esta semana todavía no hay nada anotado. Las llamadas, los WhatsApp y las gestiones aparecen aquí." : "Cargando…" })),
+      el("div", { class: "dialogo-axio-pie" },
+        el("span", { text: "«Recuperado» suma el valor de las promesas marcadas como cumplidas esta semana." }),
+        el("button", { class: "boton boton-chico", type: "button", text: "↻ Actualizar", onclick: () => cargarAgenda() })));
+  }
+
+  // ---- el detalle, pedido antes del clic
+  // Al pasar el mouse por una fila (o al apoyar el dedo), su detalle se pide de una vez: al
+  // hacer clic ya está llegando. Se guarda unos segundos.
+  const detallesPedidos = new Map();   // url -> { hora, promesa }
+  function pedirDetalle(url) {
+    const g = detallesPedidos.get(url);
+    if (g && Date.now() - g.hora < 20000) return g.promesa;
+    const promesa = apiJson(url);
+    promesa.catch(() => detallesPedidos.delete(url));
+    detallesPedidos.set(url, { hora: Date.now(), promesa });
+    if (detallesPedidos.size > 30) detallesPedidos.delete(detallesPedidos.keys().next().value);
+    return promesa;
+  }
+  let temporizadorPrecarga = null;
+  function precargarDetalle(url, ya) {
+    clearTimeout(temporizadorPrecarga);
+    if (ya) { pedirDetalle(url).catch(() => {}); return; }
+    temporizadorPrecarga = setTimeout(() => pedirDetalle(url).catch(() => {}), 90);
+  }
 
   // ------------------------------------------------------------------ una persona por su cédula
   // Para la vista previa y el menú del clic derecho: la ficha de una cédula sin hacer una
@@ -5685,11 +6099,11 @@
   }
   function tituloNormal() {
     tituloOcupado = false;
-    document.title = TITULO_BASE;
+    tituloEnReposo();
   }
   function terminoAlgo(titulo, cuerpo, conError) {
     tituloOcupado = false;
-    if (!document.hidden) { document.title = TITULO_BASE; return; }
+    if (!document.hidden) { tituloEnReposo(); return; }
     document.title = (conError ? "⚠ " : "✓ ") + TITULO_BASE;
     try {
       if ("Notification" in window && Notification.permission === "granted") {
@@ -5699,7 +6113,33 @@
       }
     } catch (_) { /* sin notificaciones */ }
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !tituloOcupado) document.title = TITULO_BASE; });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !tituloOcupado) tituloEnReposo(); });
+
+  // En reposo, el título cuenta las promesas mías que vencen hoy o ya vencieron: «(2) Axio».
+  // Se ve desde otra pestaña sin entrar.
+  function tituloEnReposo() {
+    try {
+      if (tituloOcupado) return;
+      const n = agenda.cargada ? urgentesMias().length : 0;
+      document.title = n ? `(${n > 99 ? "99+" : n}) ${TITULO_BASE}` : TITULO_BASE;
+    } catch (_) { /* todavía armándose la página */ }
+  }
+  // Una vez al día, si se dio permiso de notificaciones y Axio no está a la vista: «Hoy
+  // vencen 2 promesas». (Al entrar con Axio a la vista, lo dice el aviso de la agenda.)
+  const CLAVE_NOTI_PROMESAS = "axio_noti_promesas";
+  function avisarPromesasDeHoy() {
+    if (!agenda.cargada || !document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
+    try { if (sessionStorage.getItem(CLAVE_NOTI_PROMESAS) === hoyISO()) return; } catch (_) { return; }
+    const hoy = urgentesMias().filter((c) => estadoCompromiso(c) === "hoy");
+    if (!hoy.length) return;
+    try {
+      sessionStorage.setItem(CLAVE_NOTI_PROMESAS, hoyISO());
+      const icono = document.querySelector('link[rel="icon"]');
+      const n = new Notification(hoy.length === 1 ? "Hoy vence una promesa de pago" : `Hoy vencen ${hoy.length} promesas de pago`,
+        { body: hoy.slice(0, 3).map((c) => `${nombrePropio(c.nombre) || "CC " + c.cedula}${c.monto ? " · " + pesos(c.monto) : ""}`).join("\n"), tag: "axio-promesas", icon: icono ? icono.href : undefined });
+      n.onclick = () => { window.focus(); n.close(); mostrarAgenda(); };
+    } catch (_) { /* sin notificaciones */ }
+  }
 
   // «🔔 Avísame cuando termine»: el navegador solo pide el permiso tras un clic.
   const puedeNotificar = () => "Notification" in window && window.isSecureContext && Notification.permission === "default";
@@ -5752,6 +6192,16 @@
   window.addEventListener("hashchange", irAEnlace);
 
   // ------------------------------------------------------------------ eventos
+  // El detalle de una fila de resultados se pide al pasar el mouse o al apoyar el dedo.
+  const urlDeFila = (tr) => (tr && tr.fila && busqueda ? `/api/detalle/${encodeURIComponent(busqueda.id)}/${tr.fila.i}` : null);
+  contenedor.addEventListener("pointerover", (ev) => {
+    const url = ev.pointerType === "mouse" && urlDeFila(ev.target.closest && ev.target.closest("tbody tr"));
+    if (url) precargarDetalle(url);
+  });
+  contenedor.addEventListener("pointerdown", (ev) => {
+    const url = urlDeFila(ev.target.closest && ev.target.closest("tbody tr"));
+    if (url) precargarDetalle(url, true);
+  });
   form.addEventListener("submit", (ev) => { ev.preventDefault(); buscar(); });
   let temporizadorFiltro = null;
   filtro.addEventListener("input", () => { clearTimeout(temporizadorFiltro); temporizadorFiltro = setTimeout(pintarResultados, 150); });
