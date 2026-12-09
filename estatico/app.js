@@ -2954,6 +2954,9 @@
       el("div", { class: "menu-cabecera" },
         avatar,
         el("div", { class: "menu-quien" }, el("strong", { text: nombre }), correo ? el("span", { text: correo }) : null)),
+      el("button", { class: "menu-guia", type: "button", onclick: () => { abrirMenu(false); abrirGuia(); } },
+        el("span", { class: "pg-play", "aria-hidden": "true" }),
+        el("span", { class: "menu-guia-textos" }, el("strong", { text: "¿Cómo funciona Axio?" }), el("span", { text: "7 videos cortos" }))),
       el("p", { class: "menu-titulo", text: fuentes.length
         ? `Hojas conectadas · ${conectadas} de ${fuentes.length}` : "Hojas conectadas" }),
       lista,
@@ -2964,7 +2967,7 @@
         el("button", { class: "boton boton-chico", type: "button", text: "🗓 Tu día", onclick: () => { abrirMenu(false); mostrarTuDia(); } }),
         el("button", { class: "boton boton-chico", type: "button", text: "🤝 Agenda", onclick: () => { abrirMenu(false); mostrarAgenda(); } }),
         el("button", { class: "boton boton-chico", type: "button", text: "⌨ Atajos", onclick: () => { abrirMenu(false); mostrarAtajos(); } }),
-        el("button", { class: "boton boton-chico", type: "button", text: "▶ Guía", onclick: () => { abrirMenu(false); abrirGuia(); } }),
+
         ES_ADMIN ? el("button", { class: "boton boton-chico", type: "button", text: "↻ Refrescar datos", disabled: Boolean(est.cargando),
           onclick: refrescar }) : null));
   }
@@ -3040,9 +3043,6 @@
       el("span", { text: hoy.charAt(0).toUpperCase() + hoy.slice(1) })));
   }
   pintarSaludo();
-  // Debajo del título de la portada: la guía con videos, a la vista para quien empieza.
-  portada.append(el("button", { class: "portada-guia", type: "button", onclick: () => abrirGuia() },
-    el("span", { class: "pg-play", "aria-hidden": "true" }), "Ver cómo se usa Axio", el("span", { class: "pg-tiempo", text: "· 7 videos cortos" })));
 
   // ------------------------------------------------------------------ sugerencias
   // Mientras se escribe un nombre o una cédula, debajo salen las personas que coinciden
@@ -4665,7 +4665,8 @@
   }, true);
 
   // ------------------------------------------------------------------ recorrido de bienvenida
-  // La primera vez, la lupa presenta la página en seis pasos: un foco que se mueve de una
+  // Desde «?» o la paleta, la lupa presenta la página en seis pasos (la primera vez se abre
+  // sola la guía con videos, ver «guía con videos»): un foco que se mueve de una
   // parte a otra y una tarjeta que cuenta para qué sirve. Se puede saltar, no vuelve a salir
   // sola, y se repite desde la paleta (Ctrl+K) o desde los atajos («?»). Lo único que se
   // guarda en el navegador es que ya se vio (sin datos de nadie), por eso va en un
@@ -4786,8 +4787,9 @@
 
   // ------------------------------------------------------------------ guía con videos
   // «Cómo se hace cada cosa»: un video corto por función (grabados de la página con datos
-  // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». Se abre al
-  // final del recorrido, desde «?», el menú de la cuenta y la paleta (Ctrl+K).
+  // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». La primera
+  // vez se abre sola, como bienvenida; después, desde «¿Cómo funciona Axio?» en el menú de
+  // la cuenta (también desde «?» y la paleta, Ctrl+K).
   const VERSION_GUIA = "1";
   const RUTA_GUIA = (() => {
     const icono = document.querySelector('link[rel="icon"]');
@@ -4824,13 +4826,17 @@
   dialogoGuia.addEventListener("click", (ev) => { if (ev.target === dialogoGuia || ev.target.closest("[data-cerrar]")) dialogoGuia.close(); });
   dialogoGuia.addEventListener("close", () => { const v = dialogoGuia.querySelector("video"); if (v) v.pause(); });
   let temaGuia = 0;
+  let guiaBienvenida = false;   // la primera vez se abre sola, como bienvenida
 
-  function abrirGuia(id) {
+  function abrirGuia(id, bienvenida) {
     const k = TEMAS_GUIA.findIndex((t) => t.id === id);
-    if (k >= 0) temaGuia = k;
+    temaGuia = k >= 0 ? k : bienvenida ? 0 : temaGuia;
+    guiaBienvenida = Boolean(bienvenida);
     pintarGuia(true);
     if (!dialogoGuia.open) dialogoGuia.showModal();
   }
+  // Vista una vez (aunque se cierre antes del final), no vuelve a salir sola.
+  dialogoGuia.addEventListener("close", () => { if (guiaBienvenida) { guiaBienvenida = false; marcarRecorridoVisto(); campo.focus(); } });
 
   function pintarGuia(armar) {
     const t = TEMAS_GUIA[temaGuia];
@@ -4838,8 +4844,10 @@
     if (armar || !dialogoGuia.firstChild) {
       dialogoGuia.replaceChildren(
         el("div", { class: "dialogo-axio-cabecera" },
-          el("div", null, el("h2", { id: "guia-titulo", text: "Guía de Axio" }),
-            el("span", { class: "dialogo-axio-sub", text: "Cómo se hace cada cosa, en videos cortos" })),
+          el("div", null, el("h2", { id: "guia-titulo", text: guiaBienvenida ? `Bienvenido a Axio${nombrePila() ? ", " + nombrePila() : ""}` : "¿Cómo funciona Axio?" }),
+            el("span", { class: "dialogo-axio-sub", text: guiaBienvenida
+              ? "Así se usa, en 7 videos cortos. Puedes volver a verlos cuando quieras desde tu cuenta, arriba a la derecha."
+              : "Cómo se hace cada cosa, en videos cortos" })),
           el("button", { class: "boton boton-texto boton-cerrar", type: "button", "aria-label": "Cerrar", "data-cerrar": "", text: "✕" })),
         el("div", { class: "guia-cuerpo" },
           el("nav", { class: "guia-temas", "aria-label": "Temas" }),
@@ -4864,7 +4872,7 @@
       teclas,
       el("div", { class: "guia-botones" },
         el("button", { class: "boton boton-chico", type: "button", text: "▶ Probar ahora", onclick: () => { dialogoGuia.close(); setTimeout(t.probar, 80); } }),
-        el("button", { class: "boton boton-principal boton-chico", type: "button", text: ultimo ? "Listo" : "Siguiente →",
+        el("button", { class: "boton boton-principal boton-chico", type: "button", text: ultimo ? (guiaBienvenida ? "¡Empezar!" : "Listo") : "Siguiente →",
           onclick: () => { if (ultimo) dialogoGuia.close(); else { temaGuia += 1; pintarGuia(); } } }))].filter(Boolean));
     if (!quieto) video.play().catch(() => {});
     // El siguiente video, de una vez (se ve sin esperar al pasar).
@@ -4886,7 +4894,7 @@
       const ocupado = document.body.classList.contains("cargando-app") || document.querySelector("dialog[open]") || document.hidden || !menu.hidden;
       if (document.body.classList.contains("con-busqueda")) return;   // ya está trabajando: otro día
       if (ocupado) { if (n < 60) setTimeout(() => intentar(n + 1), 1500); return; }
-      abrirRecorrido();
+      abrirGuia(null, true);
     };
     setTimeout(() => intentar(0), 1400);
   }
