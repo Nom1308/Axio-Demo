@@ -243,7 +243,7 @@ class HojaRapida:
     # t="s"><v>12</v></c>, a veces con <f>…</f> antes. Las vacías (<c r="B7" s="3"/>) no
     # coinciden y la búsqueda se las salta sin pasar por Python: son la mitad de la hoja.
     _CELDA_CON_DATOS = re.compile(r'<c r="([A-Z]+)([0-9]+)"([^>/]*)>(.*?)</c>', re.S)
-    _REFERENCIA = re.compile(r'<c r="([A-Z]+)([0-9]+)"')
+    _CELDA_VACIA = re.compile(r'<c r="([A-Z]+)([0-9]+)"[^>/]*/>')
     _ATRIBUTO_T = re.compile(r'\bt="([^"]*)"')
     _ATRIBUTO_S = re.compile(r'\bs="([0-9]*)"')
 
@@ -265,11 +265,32 @@ class HojaRapida:
             j += len('</sheetData>')
         datos = texto[i:j]
         celdas = {}
+        # Una hoja trae cientos de miles de celdas pero muy pocas combinaciones distintas de
+        # atributos (' s="3" t="s"'), de columnas ('AB') y de filas: cada una se interpreta
+        # una sola vez y después es una consulta a un diccionario. Las celdas de texto
+        # compartido y los números sin formato de fecha (casi todas) se resuelven aquí mismo,
+        # sin pasar por _valor. Mismo resultado que antes, ~2 veces más rápido.
+        por_atributos, por_columna, por_fila = {}, {}, {}
+        compartidos = self._libro._compartidos
+        formatos_fecha = self._libro._formatos_fecha
         for letras, fila, atributos, contenido in self._CELDA_CON_DATOS.findall(datos):
+            f = por_fila.get(fila)
+            if f is None:
+                f = por_fila[fila] = int(fila)
+            c = por_columna.get(letras)
+            if c is None:
+                c = por_columna[letras] = _columna_a_numero(letras)
             if not contenido:
                 continue
-            t = self._ATRIBUTO_T.search(atributos)
-            tipo = t.group(1) if t else 'n'
+            leido = por_atributos.get(atributos)
+            if leido is None:
+                t = self._ATRIBUTO_T.search(atributos)
+                s = self._ATRIBUTO_S.search(atributos)
+                leido = por_atributos[atributos] = (t.group(1) if t else 'n', int(s.group(1) or 0) if s else 0)
+            tipo, estilo = leido
+            if tipo == 's' and len(contenido) > 7 and contenido.startswith('<v>') and contenido.endswith('</v>'):
+                celdas[(f, c)] = _Celda(compartidos[int(contenido[3:-4])])
+                continue
             if tipo == 'inlineStr':
                 if '<is' not in contenido:
                     continue
@@ -287,15 +308,22 @@ class HojaRapida:
                     continue
                 if '&' in valor or '\r' in valor:
                     valor = html.unescape(valor.replace('\r\n', '\n').replace('\r', '\n'))
-                s = self._ATRIBUTO_S.search(atributos)
-                valor = self._valor(tipo, valor, int(s.group(1) or 0) if s else 0)
-            celdas[(int(fila), _columna_a_numero(letras))] = _Celda(valor)
-        referencias = self._REFERENCIA.findall(datos)
-        max_fila = max_col = 1
-        if referencias:
-            max_fila = max(int(f) for _, f in referencias)
-            max_col = max(_columna_a_numero(l) for l in {l for l, _ in referencias})
-        return celdas, max_fila, max_col, bool(referencias), ET.fromstring(texto[:i] + texto[j:])
+                if tipo == 'n' and estilo not in formatos_fecha:
+                    valor = float(valor) if ('.' in valor or 'E' in valor or 'e' in valor) else int(valor)
+                else:
+                    valor = self._valor(tipo, valor, estilo)
+            celdas[(f, c)] = _Celda(valor)
+        # El tamaño cuenta también las celdas vacías con formato (<c r="B7" s="3"/>), como
+        # openpyxl: las demás ya quedaron en por_fila/por_columna al recorrerlas arriba.
+        vacias = self._CELDA_VACIA.findall(datos)
+        for letras, fila in vacias:
+            if fila not in por_fila:
+                por_fila[fila] = int(fila)
+            if letras not in por_columna:
+                por_columna[letras] = _columna_a_numero(letras)
+        max_fila = max(por_fila.values(), default=1)
+        max_col = max(por_columna.values(), default=1)
+        return celdas, max_fila, max_col, bool(por_fila), ET.fromstring(texto[:i] + texto[j:])
 
     def _celdas_et(self, xml):
         """Lo mismo que _celdas_rapido, recorriendo el árbol XML celda por celda."""

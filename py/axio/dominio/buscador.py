@@ -18,6 +18,7 @@ from openpyxl.utils import get_column_letter
 import os
 import json
 import pandas as pd
+import functools
 import re
 import unicodedata
 
@@ -1649,16 +1650,25 @@ def _campos_de_fila(encabezados, fila_celdas):
     Registro'): se dejan en una sola línea. Las columnas sin encabezado se nombran por
     su letra para no perder el dato."""
     campos = []
+    nombres = _nombres_de_columnas(tuple(encabezados), len(fila_celdas))
     for i, celda in enumerate(fila_celdas):
         valor = celda.value
-        if valor is None or str(valor).strip() in ('', 'nan', 'NaN'):
+        if valor is None or (valor.__class__ is not int and str(valor).strip() in ('', 'nan', 'NaN')):
             continue
-        encabezado = ' '.join(str(encabezados[i]).split()) if i < len(encabezados) and encabezados[i] else ''
-        if not encabezado:
-            encabezado = f"Columna {get_column_letter(i + 1)}"
         enlace = celda.hyperlink.target if celda.hyperlink is not None else None
-        campos.append((encabezado, valor, enlace))
+        campos.append((nombres[i], valor, enlace))
     return campos
+
+
+@functools.lru_cache(maxsize=64)
+def _nombres_de_columnas(encabezados, n):
+    """El nombre de cada columna para _campos_de_fila: se arma una vez por hoja y no en
+    cada una de sus miles de filas."""
+    nombres = []
+    for i in range(n):
+        encabezado = ' '.join(str(encabezados[i]).split()) if i < len(encabezados) and encabezados[i] else ''
+        nombres.append(encabezado or f"Columna {get_column_letter(i + 1)}")
+    return nombres
 
 
 # ==============================================================================

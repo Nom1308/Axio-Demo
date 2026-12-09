@@ -29,7 +29,7 @@
   // solo puede ver una hoja, no puede escribirle.
   const ALCANCE_HOJAS = "https://www.googleapis.com/auth/spreadsheets";
   const ALCANCES = "openid email profile https://www.googleapis.com/auth/drive.readonly " + ALCANCE_HOJAS;
-  const trabajador = new Worker("estatico/trabajador.js?v=2026-12-09-093732");
+  const trabajador = new Worker("estatico/trabajador.js?v=2026-12-09-095419");
   const pendientes = new Map();
   let siguienteId = 1;
   let motorListo = false;
@@ -298,7 +298,7 @@
     // app.js arranca al cargarse (pinta el estado y empieza a sondear), por eso entra
     // recién ahora y no con la página.
     const script = document.createElement("script");
-    script.src = "estatico/app.js?v=2026-12-09-093732";
+    script.src = "estatico/app.js?v=2026-12-09-095419";
     document.body.append(script);
   }
 
