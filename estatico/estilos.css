@@ -2816,9 +2816,6 @@ body.con-busqueda .portada-guia { display: none; }
   display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; font-size: 12px; font-weight: 800;
   color: var(--texto-2); background: var(--campo); border: 1px solid var(--borde); transition: background .2s ease, color .2s ease;
 }
-.guia-opcion-recorrido { margin-top: 8px; position: relative; color: var(--dorado-texto); }
-.guia-opcion-recorrido::before { content: ""; position: absolute; left: 10px; right: 10px; top: -5px; border-top: 1px solid var(--borde); }
-.guia-opcion-recorrido .guia-num { border-color: currentColor; }
 .guia-opcion.activa .guia-num { color: #1A1300; border-color: transparent; background: linear-gradient(135deg, #FFD54A, #FCB400); }
 .guia-tema { display: grid; gap: 10px; align-content: start; min-width: 0; animation: aparecer-suave .3s var(--salida) both; }
 .guia-marco {
@@ -2852,7 +2849,5 @@ body.con-busqueda .portada-guia { display: none; }
   .guia-cuerpo { grid-template-columns: 1fr; padding: 12px 14px 16px; }
   .guia-temas { display: flex; overflow-x: auto; scrollbar-width: none; gap: 6px; }
   .guia-opcion { flex: none; padding: 7px 10px; font-size: 12.5px; }
-  .guia-opcion-recorrido { margin-top: 0; }
-  .guia-opcion-recorrido::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .portada-guia, .guia-tema { animation: none; } }

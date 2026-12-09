@@ -2954,9 +2954,9 @@
       el("div", { class: "menu-cabecera" },
         avatar,
         el("div", { class: "menu-quien" }, el("strong", { text: nombre }), correo ? el("span", { text: correo }) : null)),
-      el("button", { class: "menu-guia", type: "button", onclick: () => { abrirMenu(false); setTimeout(abrirRecorrido, 120); } },
+      el("button", { class: "menu-guia", type: "button", onclick: () => { abrirMenu(false); abrirGuia(); } },
         el("span", { class: "pg-play", "aria-hidden": "true" }),
-        el("span", { class: "menu-guia-textos" }, el("strong", { text: "¿Cómo funciona Axio?" }), el("span", { text: "El recorrido, con videos cortos" }))),
+        el("span", { class: "menu-guia-textos" }, el("strong", { text: "¿Cómo funciona Axio?" }), el("span", { text: "7 videos cortos" }))),
       el("p", { class: "menu-titulo", text: fuentes.length
         ? `Hojas conectadas · ${conectadas} de ${fuentes.length}` : "Hojas conectadas" }),
       lista,
@@ -3234,7 +3234,6 @@
       { icono: "◌", titulo: "Ocultar la pantalla", detalle: "Ctrl+Shift+H · la sesión sigue abierta", claves: "privacidad tapar esconder bloquear", accion: mostrarVelo },
       { icono: "▶", titulo: "Guía de Axio con videos", detalle: "Cómo se hace cada cosa: buscar, llamar, notas, listas…", claves: "guia videos ayuda tutorial como se usa aprender",
         accion: () => abrirGuia() },
-      { icono: "✦", titulo: "Recorrido de bienvenida", detalle: "Lo principal de Axio en seis pasos", claves: "recorrido ayuda tutorial bienvenida guia", accion: () => setTimeout(abrirRecorrido, 60) },
       preferencia(CLAVE_SIN_ENFOQUE)
         ? { icono: "◎", titulo: "Encender el modo enfoque", detalle: "Atenúa el tablero y la tabla mientras trabajas una ficha", claves: "enfoque concentracion atenuar", accion: () => { recordarPreferencia(CLAVE_SIN_ENFOQUE, false); toast("Modo enfoque encendido."); } }
         : { icono: "◎", titulo: "Apagar el modo enfoque", detalle: "Que el tablero y la tabla no se atenúen", claves: "enfoque concentracion atenuar", accion: () => { recordarPreferencia(CLAVE_SIN_ENFOQUE, true); ponerEnfoque(false); toast("Modo enfoque apagado."); } },
@@ -4041,9 +4040,7 @@
           [["Enter"], "Escribir en la celda"], [["Alt", "↑ ↓"], "Cambiar de pestaña"], [["Ctrl", "rueda"], "Acercar o alejar"]]) : null),
       el("div", { class: "atajos-pie" },
         el("button", { class: "boton boton-chico", type: "button", text: "▶ Guía con videos",
-          onclick: () => { dialogoAtajos.close(); setTimeout(() => abrirGuia(), 60); } }),
-        el("button", { class: "boton boton-chico", type: "button", text: "✦ Ver el recorrido de bienvenida",
-          onclick: () => { dialogoAtajos.close(); setTimeout(abrirRecorrido, 60); } })));
+          onclick: () => { dialogoAtajos.close(); setTimeout(() => abrirGuia(), 60); } })));
     if (!dialogoAtajos.open) dialogoAtajos.showModal();
   }
 
@@ -4667,8 +4664,8 @@
   // ------------------------------------------------------------------ recorrido de bienvenida
   // Desde «?» o la paleta, la lupa presenta la página en seis pasos (la primera vez se abre
   // sola la guía con videos, ver «guía con videos»): un foco que se mueve de una
-  // parte a otra y una tarjeta que cuenta para qué sirve. Se puede saltar, no vuelve a salir
-  // sola, y se repite desde la paleta (Ctrl+K) o desde los atajos («?»). Lo único que se
+  // parte a otra y una tarjeta que cuenta para qué sirve. Se puede saltar, sale solo la
+  // primera vez (cada video sigue en la guía, «¿Cómo funciona Axio?»). Lo único que se
   // guarda en el navegador es que ya se vio (sin datos de nadie), por eso va en un
   // almacenamiento que dura: si no, en la versión de navegador saldría en cada sesión.
   const CLAVE_RECORRIDO = "axio.recorrido";
@@ -4687,7 +4684,7 @@
     { sel: ".boton-agenda", video: "notas", titulo: "Promesas, notas e historial",
       texto: "La agenda del equipo (tecla A): promesas de hoy, vencidas y próximas. En cada ficha, «⋯» guarda las notas, los compromisos y «Qué se hizo»; la burbuja dorada avisa." },
     { sel: ".usuario", video: "paleta", titulo: "Tu cuenta y tus atajos",
-      texto: "Tema, letra, «Tu día» (D) y el resumen de la semana (R). Ctrl+K hace todo con el teclado y «Ocultar» tapa la pantalla. Este recorrido vuelve con «¿Cómo funciona Axio?»." },
+      texto: "Tema, letra, «Tu día» (D) y el resumen de la semana (R). Ctrl+K hace todo con el teclado y «Ocultar» tapa la pantalla. Los videos de todo quedan en «¿Cómo funciona Axio?», aquí." },
   ];
   const dialogoRecorrido = el("dialog", { class: "recorrido", "aria-labelledby": "rc-titulo", "aria-describedby": "rc-texto" });
   document.body.append(dialogoRecorrido);
@@ -4810,7 +4807,8 @@
   // ------------------------------------------------------------------ guía con videos
   // «Cómo se hace cada cosa»: un video corto por función (grabados de la página con datos
   // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». Se abre
-  // desde el último paso del recorrido, desde «?» y desde la paleta (Ctrl+K).
+  // con «¿Cómo funciona Axio?» en el menú de la cuenta, desde el último paso del recorrido,
+  // desde «?» y desde la paleta (Ctrl+K). El recorrido, en cambio, sale solo la primera vez.
   const VERSION_GUIA = "1";
   const RUTA_GUIA = (() => {
     const icono = document.querySelector('link[rel="icon"]');
@@ -4877,11 +4875,7 @@
     dialogoGuia.querySelector(".guia-temas").replaceChildren(...TEMAS_GUIA.map((x, k) => el("button", {
       type: "button", class: "guia-opcion" + (k === temaGuia ? " activa" : ""), "aria-current": k === temaGuia ? "true" : null,
       onclick: () => { temaGuia = k; pintarGuia(); } },
-    el("span", { class: "guia-num", "aria-hidden": "true", text: String(k + 1) }), el("span", { text: x.titulo }))),
-    // Al final de la lista, para repetir el recorrido por la página.
-    el("button", { type: "button", class: "guia-opcion guia-opcion-recorrido",
-      onclick: () => { dialogoGuia.close(); setTimeout(abrirRecorrido, 200); } },
-    el("span", { class: "guia-num", "aria-hidden": "true", text: "↺" }), el("span", { text: "Volver a ver el recorrido" })));
+    el("span", { class: "guia-num", "aria-hidden": "true", text: String(k + 1) }), el("span", { text: x.titulo }))));
     const video = el("video", { class: "guia-video", src: `${RUTA_GUIA}${t.id}.mp4?v=${VERSION_GUIA}`, poster: `${RUTA_GUIA}${t.id}.jpg?v=${VERSION_GUIA}`,
       muted: true, loop: true, playsinline: true, preload: "auto", "aria-label": "Video: " + t.titulo, controls: quieto ? true : null, autoplay: quieto ? null : true });
     video.muted = true;
@@ -4897,8 +4891,6 @@
       teclas,
       el("div", { class: "guia-botones" },
         el("button", { class: "boton boton-chico", type: "button", text: "▶ Probar ahora", onclick: () => { dialogoGuia.close(); setTimeout(t.probar, 80); } }),
-        ultimo ? el("button", { class: "boton boton-chico", type: "button", text: "↺ Ver el recorrido",
-          onclick: () => { dialogoGuia.close(); setTimeout(abrirRecorrido, 200); } }) : null,
         el("button", { class: "boton boton-principal boton-chico", type: "button", text: ultimo ? (guiaBienvenida ? "¡Empezar!" : "Listo") : "Siguiente →",
           onclick: () => { if (ultimo) dialogoGuia.close(); else { temaGuia += 1; pintarGuia(); } } }))
       ].filter(Boolean));
