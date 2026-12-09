@@ -190,12 +190,24 @@ code { font-family: "Cascadia Code", Consolas, ui-monospace, monospace; font-siz
 /* ---------- aurora de fondo ---------- */
 .aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .aurora span {
-  position: absolute; border-radius: 50%; filter: blur(90px); opacity: var(--aurora-opacidad);
+  /* Cada mancha de luz ya viene difuminada en su propio degradado (caída suave, como una
+     campana). Antes llevaba filter: blur(90px): en equipos sin aceleración gráfica eso
+     redibujaba tres capas gigantes en cada cuadro y la página iba a ~8 cuadros por segundo. */
+  position: absolute; opacity: var(--aurora-opacidad);
+  background: radial-gradient(circle,
+    var(--c) 0%,
+    color-mix(in srgb, var(--c) 86%, transparent) 10%,
+    color-mix(in srgb, var(--c) 64%, transparent) 22%,
+    color-mix(in srgb, var(--c) 40%, transparent) 34%,
+    color-mix(in srgb, var(--c) 20%, transparent) 45%,
+    color-mix(in srgb, var(--c) 8%, transparent) 55%,
+    color-mix(in srgb, var(--c) 2%, transparent) 63%,
+    transparent 69%);
   animation: deriva 26s ease-in-out infinite alternate;
 }
-.aurora span:nth-child(1) { width: 52vmax; height: 52vmax; left: -14vmax; top: -18vmax; background: radial-gradient(circle, #1E4FD8 0%, transparent 65%); }
-.aurora span:nth-child(2) { width: 46vmax; height: 46vmax; right: -16vmax; top: 10vmax; background: radial-gradient(circle, #3B9BFF 0%, transparent 65%); animation-duration: 32s; animation-delay: -8s; }
-.aurora span:nth-child(3) { width: 40vmax; height: 40vmax; left: 25vmax; bottom: -22vmax; background: radial-gradient(circle, #1A2F8F 0%, transparent 65%); animation-duration: 38s; animation-delay: -16s; }
+.aurora span:nth-child(1) { --c: #1E4FD8; width: 62vmax; height: 62vmax; left: -19vmax; top: -23vmax; }
+.aurora span:nth-child(2) { --c: #3B9BFF; width: 56vmax; height: 56vmax; right: -21vmax; top: 5vmax; animation-duration: 32s; animation-delay: -8s; }
+.aurora span:nth-child(3) { --c: #1A2F8F; width: 50vmax; height: 50vmax; left: 20vmax; bottom: -27vmax; animation-duration: 38s; animation-delay: -16s; }
 @keyframes deriva {
   0%   { transform: translate3d(0, 0, 0) scale(1); }
   50%  { transform: translate3d(6vmax, 4vmax, 0) scale(1.08); }
@@ -323,7 +335,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); opacity
 
 /* Sin «filter» en el final: así, al terminar, manda el filtro propio del elemento (p. ej. el
    modo enfoque del tablero) y no un «none» fijado por la animación. */
-@keyframes aparecer { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; } }
+@keyframes aparecer { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(calc(4px * var(--velo, 1))); } to { opacity: 1; transform: none; } }
 /* Las tablas grandes entran sin desenfoque: desenfocar mil filas en cada cuadro sí pesa. */
 @keyframes aparecer-limpio { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
 
@@ -714,7 +726,7 @@ tbody tr.fila-referencia_erronea td:first-child { box-shadow: inset 4px 0 0 #DB2
 }
 .detalle[open] { animation: aparecer-modal .32s var(--resorte) both; }
 .detalle::backdrop { background: rgba(3, 10, 36, .55); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
-@keyframes aparecer-modal { from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(8px); } to { opacity: 1; transform: none; } }
+@keyframes aparecer-modal { from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(calc(8px * var(--velo, 1))); } to { opacity: 1; transform: none; } }
 
 .detalle-cabecera {
   position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center;
@@ -829,7 +841,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   background: var(--vidrio-solido); border-color: var(--borde-fuerte);
   animation: toast-entra .35s var(--resorte) both;
 }
-@keyframes toast-entra { from { opacity: 0; transform: translate(-50%, 16px) scale(.9); filter: blur(6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes toast-entra { from { opacity: 0; transform: translate(-50%, 16px) scale(.9); filter: blur(calc(6px * var(--velo, 1))); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 .nota-parcial { display: block; color: var(--ambar); font-size: 13px; }
 
@@ -906,7 +918,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
 
 /* El detalle se arma por partes al abrirse: un ascenso corto y suave. */
 .detalle[open] .detalle-cuerpo > * { animation: aparecer-suave .35s var(--salida) both; }
-@keyframes aparecer-suave { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
+@keyframes aparecer-suave { from { opacity: 0; transform: translateY(6px); filter: blur(calc(3px * var(--velo, 1))); } }
 .detalle[open] .detalle-cuerpo > :nth-child(2) { animation-delay: .04s; }
 .detalle[open] .detalle-cuerpo > :nth-child(3) { animation-delay: .08s; }
 .detalle[open] .detalle-cuerpo > :nth-child(4) { animation-delay: .12s; }
@@ -1004,7 +1016,7 @@ h3.gris { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !imp
   border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra);
   animation: tc-menu-entra .18s var(--resorte) both;
 }
-@keyframes tc-menu-entra { from { opacity: 0; transform: translateY(-6px) scale(.97); filter: blur(4px); } }
+@keyframes tc-menu-entra { from { opacity: 0; transform: translateY(-6px) scale(.97); filter: blur(calc(4px * var(--velo, 1))); } }
 .tc-menu-titulo { font-size: 12px; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: .06em; overflow-wrap: anywhere; }
 .tc-menu-orden { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--borde); }
 .tc-orden {
@@ -1448,15 +1460,15 @@ button.tb-fila:disabled { cursor: default; opacity: .5; }
 
 /* El cielo según la hora (portada.js pone data-momento), siempre en los azules de la marca:
    en la mañana con un toque dorado de amanecer, en la tarde más luminoso, de noche más hondo. */
-:root[data-momento="manana"] .aurora span:nth-child(1) { background: radial-gradient(circle, #2466E0 0%, transparent 65%); }
-:root[data-momento="manana"] .aurora span:nth-child(2) { background: radial-gradient(circle, #56C2FF 0%, transparent 65%); }
-:root[data-momento="manana"] .aurora span:nth-child(3) { background: radial-gradient(circle, rgba(252, 180, 0, .55) 0%, transparent 65%); }
-:root[data-momento="tarde"] .aurora span:nth-child(1) { background: radial-gradient(circle, #2F7DF6 0%, transparent 65%); }
-:root[data-momento="tarde"] .aurora span:nth-child(2) { background: radial-gradient(circle, #7CC4FF 0%, transparent 65%); }
-:root[data-momento="tarde"] .aurora span:nth-child(3) { background: radial-gradient(circle, #2453C7 0%, transparent 65%); }
-:root[data-momento="noche"] .aurora span:nth-child(1) { background: radial-gradient(circle, #1A2F8F 0%, transparent 65%); }
-:root[data-momento="noche"] .aurora span:nth-child(2) { background: radial-gradient(circle, #3A4FD0 0%, transparent 65%); }
-:root[data-momento="noche"] .aurora span:nth-child(3) { background: radial-gradient(circle, #10205E 0%, transparent 65%); }
+:root[data-momento="manana"] .aurora span:nth-child(1) { --c: #2466E0; }
+:root[data-momento="manana"] .aurora span:nth-child(2) { --c: #56C2FF; }
+:root[data-momento="manana"] .aurora span:nth-child(3) { --c: rgba(252, 180, 0, .55); }
+:root[data-momento="tarde"] .aurora span:nth-child(1) { --c: #2F7DF6; }
+:root[data-momento="tarde"] .aurora span:nth-child(2) { --c: #7CC4FF; }
+:root[data-momento="tarde"] .aurora span:nth-child(3) { --c: #2453C7; }
+:root[data-momento="noche"] .aurora span:nth-child(1) { --c: #1A2F8F; }
+:root[data-momento="noche"] .aurora span:nth-child(2) { --c: #3A4FD0; }
+:root[data-momento="noche"] .aurora span:nth-child(3) { --c: #10205E; }
 
 /* Al entrar, el logo viaja de la tarjeta a su lugar en la barra (View Transitions: en la
    misma página en la versión de navegador, de una página a otra en el servidor). */
@@ -1799,7 +1811,7 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
 }
 .panel-llamada:focus { outline: none; }
 .panel-llamada.saliendo { animation: llamada-sale .2s ease both; }
-@keyframes llamada-entra { from { opacity: 0; transform: translateY(22px) scale(.95); filter: blur(6px); } }
+@keyframes llamada-entra { from { opacity: 0; transform: translateY(22px) scale(.95); filter: blur(calc(6px * var(--velo, 1))); } }
 @keyframes llamada-sale { to { opacity: 0; transform: translateY(14px) scale(.98); } }
 .ll-cabecera { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--borde); }
 .ll-titulo { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--verde); }
@@ -1869,7 +1881,7 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   animation: oferta-entra .35s var(--resorte) both;
 }
 .oferta-portapapeles[hidden] { display: none; }
-@keyframes oferta-entra { from { opacity: 0; transform: translate(-50%, -14px) scale(.94); filter: blur(5px); } }
+@keyframes oferta-entra { from { opacity: 0; transform: translate(-50%, -14px) scale(.94); filter: blur(calc(5px * var(--velo, 1))); } }
 .oferta-texto strong { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .oferta-portapapeles .boton-principal kbd { margin-left: 4px; color: inherit; background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .3); box-shadow: none; }
 .oferta-cerrar { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
@@ -1936,7 +1948,7 @@ body.despidiendo .contenido, body.despidiendo .barra-derecha, body.despidiendo .
   animation: lista-entra .32s var(--resorte) both;
 }
 .panel-lista[hidden] { display: none; }
-@keyframes lista-entra { from { opacity: 0; transform: translateX(-22px) scale(.98); filter: blur(4px); } }
+@keyframes lista-entra { from { opacity: 0; transform: translateX(-22px) scale(.98); filter: blur(calc(4px * var(--velo, 1))); } }
 body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1)); }
 .pl-cabecera { display: flex; align-items: center; gap: 2px; padding: 12px 8px 8px 16px; }
 .pl-titulo { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -2034,7 +2046,7 @@ body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1))
 .asociado-frase .af-ojo { color: var(--ambar); font-weight: 600; }
 .af-sep { color: var(--texto-3); white-space: pre; }
 .asociado .asociado-frase { animation: frase-entra .5s var(--salida) .12s both; }
-@keyframes frase-entra { from { opacity: 0; transform: translateY(5px); filter: blur(3px); } }
+@keyframes frase-entra { from { opacity: 0; transform: translateY(5px); filter: blur(calc(3px * var(--velo, 1))); } }
 
 /* ---------- errores que dicen qué hacer ---------- */
 .aviso-amable {
@@ -2073,7 +2085,7 @@ body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1))
 .cel-puntos i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--dorado); box-shadow: 0 0 8px rgba(252, 180, 0, .8); animation: cel-punto 1s cubic-bezier(.3, 1.6, .5, 1) both; }
 .cel-puntos i:nth-child(2) { width: 9px; height: 9px; animation-delay: .1s; }
 .cel-puntos i:nth-child(3) { animation-delay: .2s; }
-@keyframes cel-entra { from { opacity: 0; transform: translate(-50%, 18px) scale(.9); filter: blur(5px); } }
+@keyframes cel-entra { from { opacity: 0; transform: translate(-50%, 18px) scale(.9); filter: blur(calc(5px * var(--velo, 1))); } }
 @keyframes cel-sale { to { opacity: 0; transform: translate(-50%, 8px) scale(.97); } }
 @keyframes cel-punto { 0% { transform: translateY(8px) scale(0); } 60% { transform: translateY(-4px) scale(1.2); } 100% { transform: none; } }
 body.con-lista .celebracion { bottom: auto; top: 84px; }
@@ -2329,7 +2341,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 }
 .vista-previa[hidden] { display: none; }
 .vista-previa.visible { opacity: 1; animation: vp-entra .18s ease both; }
-@keyframes vp-entra { from { opacity: 0; transform: translateY(6px) scale(.97); filter: blur(4px); } }
+@keyframes vp-entra { from { opacity: 0; transform: translateY(6px) scale(.97); filter: blur(calc(4px * var(--velo, 1))); } }
 .vp-cabecera { display: flex; align-items: center; gap: 10px; }
 .vp-quien { display: grid; min-width: 0; }
 .vp-quien strong { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2435,7 +2447,7 @@ body.modo-enfoque .tablero, body.modo-enfoque .tabla-completa { opacity: .28; fi
 .dg-llega .gestion-casilla:nth-child(2) { --n: 1; }
 .dg-llega .gestion-casilla:nth-child(3) { --n: 2; }
 .dg-llega .gestion-casilla:nth-child(4) { --n: 3; }
-@keyframes dg-entra { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
+@keyframes dg-entra { from { opacity: 0; transform: translateY(6px); filter: blur(calc(3px * var(--velo, 1))); } }
 
 .dg-sacudir { animation: dg-sacudir .4s cubic-bezier(.36, .07, .19, .97); }
 @keyframes dg-sacudir { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
@@ -2536,3 +2548,28 @@ body:not(.pagina-login) > .barra { animation: barra-condensa .7s var(--resorte) 
   .tarjeta-credito:hover, .tarjeta:hover, .tb-cifra-boton:hover, .recientes button:hover, .chip-fijado:hover, .boton-principal:hover { translate: none; }
   .boton:active:not(:disabled) { scale: none; }
 }
+
+/* ==========================================================================
+   MODO LIGERO (html.ligero, lo pone graficos.js)
+   Para equipos que dibujan sin aceleración gráfica: ahí el desenfoque en vivo y el fondo
+   en movimiento se calculan con el procesador en cada cuadro. Se conserva todo lo que no
+   cuesta: los colores de la aurora (quieta), los cantos de luz, los brillos, el resorte de
+   las animaciones. El vidrio pasa a un tinte un poco más denso para que se lea igual.
+   ========================================================================== */
+html.ligero { --velo: 0; --desenfoque: none; }
+html.ligero .aurora span { animation: none; }
+html.ligero *, html.ligero *::before, html.ligero *::after, html.ligero ::backdrop {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.ligero:root {
+  --vidrio: rgba(12, 26, 72, .74);
+  --vidrio-alto: rgba(14, 29, 80, .84);
+  --vidrio-solido: rgba(7, 18, 54, .96);
+}
+html.ligero:root[data-theme="light"] { --vidrio: rgba(255, 255, 255, .86); --vidrio-alto: rgba(255, 255, 255, .92); --vidrio-solido: rgba(249, 251, 255, .98); }
+@media (prefers-color-scheme: light) {
+  html.ligero:root:not([data-theme="dark"]) { --vidrio: rgba(255, 255, 255, .86); --vidrio-alto: rgba(255, 255, 255, .92); --vidrio-solido: rgba(249, 251, 255, .98); }
+}
+html.ligero .barra { background: color-mix(in srgb, var(--fondo) 88%, transparent); }
+/* Los fondos de las ventanas (sin desenfoque) un poco más oscuros, para que sigan separando. */
+html.ligero .detalle::backdrop, html.ligero .dialogo-axio::backdrop, html.ligero .paleta::backdrop { background: rgba(3, 10, 36, .68); }

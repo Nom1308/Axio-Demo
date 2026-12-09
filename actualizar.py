@@ -82,7 +82,7 @@ def main():
 
     estatico = AQUI / "estatico"
     estatico.mkdir(exist_ok=True)
-    for nombre in ["estilos.css", "icono.svg", "portada.js", "corpentunida-blanco.png",
+    for nombre in ["estilos.css", "icono.svg", "portada.js", "graficos.js", "corpentunida-blanco.png",
                    "manifest.json", "icono-180.png", "icono-192.png", "icono-512.png",
                    "icono-maskable-512.png"]:
         shutil.copy2(ORIGEN / "web" / "estatico" / nombre, estatico / nombre)
@@ -96,7 +96,7 @@ def main():
     app_js = app_js.replace(LLAMADA_ORIGINAL, LLAMADA_DEMO).replace(ALMACEN_ORIGINAL, ALMACEN_DEMO)
     (estatico / "app.js").write_text(app_js, encoding="utf-8")
 
-    print(f"Copiados {len(copiados)} archivos de Python, estilos, ícono, portada.js y app.js desde {ORIGEN}")
+    print(f"Copiados {len(copiados)} archivos de Python, estilos, ícono, portada.js, graficos.js y app.js desde {ORIGEN}")
     subir_version()
 
 

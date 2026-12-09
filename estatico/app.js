@@ -361,7 +361,8 @@
   let superficieLuz = null, luzPendiente = null;
   const conMouseLuz = window.matchMedia("(hover: hover) and (pointer: fine)");
   document.addEventListener("pointermove", (ev) => {
-    if (!conMouseLuz.matches || sinMovimiento() || !ev.target.closest) return;
+    // En modo ligero (sin aceleración gráfica, ver graficos.js) no: redibujaría el panel a cada movimiento.
+    if (!conMouseLuz.matches || sinMovimiento() || !ev.target.closest || document.documentElement.classList.contains("ligero")) return;
     const sup = ev.target.closest(SUPERFICIES_LUZ);
     if (sup !== superficieLuz) {
       if (superficieLuz) superficieLuz.classList.remove("con-luz");
