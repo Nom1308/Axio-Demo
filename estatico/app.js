@@ -1600,18 +1600,19 @@
     a.repintarFrase = () => { const nueva = fraseAsociado(todos, pagos); frase.replaceWith(nueva); frase = nueva; };
     // Notas y compromisos del equipo sobre la persona (ver «agenda del equipo»). Se repintan
     // solos cuando la agenda cambia.
-    const notasYCompromisos = bloqueAgenda(a);
-    // Lo que el equipo ya hizo con la persona (ver «bitácora del equipo»).
-    const historial = bloqueHistorial(a);
+    // Las notas, los compromisos y el historial («Qué se hizo») van en una ventana que se abre
+    // desde «⋯» (ver «notas e historial de la persona»). En la ficha queda solo una línea de
+    // aviso cuando hay algo que saber, y «⋯» lleva la cuenta como una notificación.
+    const avisos = avisosPersona(a);
     a.repintarAgenda = () => {
-      notasYCompromisos.repintar();
-      historial.repintar();
+      avisos.repintar();
       cabecera.querySelectorAll(".boton-fijar").forEach((b) => b.repintar());
+      if (dialogoPersona.open && personaDialogo === a) pintarDialogoPersona();
     };
     // «Ana también está viendo a esta persona» (ver vigilarPresencia).
     const viendo = el("p", { class: "asociado-viendo", role: "status", hidden: true });
     a.nodoPresencia = viendo;
-    return el("section", { class: "asociado" + (enMora ? " asociado-con-mora" : "") }, membrete, cabecera, viendo, frase, notasYCompromisos, historial,
+    return el("section", { class: "asociado" + (enMora ? " asociado-con-mora" : "") }, membrete, cabecera, viendo, frase, avisos,
       el("div", { class: "asociado-resumen" },
         el("h3", { class: "asociado-titulo" }, titulo),
         enMora ? el("span", { class: "asociado-mora", text: `🔴 ${enMora} en mora` }) : null,
@@ -1666,10 +1667,20 @@
   // ------------------------------------------------------------------ «⋯» de la ficha
   function botonMasAcciones(a) {
     const boton = el("button", { class: "boton boton-chico boton-mas-acciones boton-fijar", type: "button", "aria-haspopup": "menu",
-      "aria-label": "Más acciones", title: "Más: copiar cédula, imprimir ficha, fijar, enlace", text: "⋯",
+      "aria-label": "Más acciones", title: "Más: notas y compromisos, qué se hizo, copiar cédula, imprimir ficha, fijar, enlace", text: "⋯",
       onclick: (ev) => { ev.stopPropagation(); abrirMasAcciones(boton, a); } });
-    // Se llama igual que el botón de fijar de antes: repintarAgenda la marca al fijar o quitar.
-    boton.repintar = () => boton.classList.toggle("fijada", estaFijado(a.cedula_limpia));
+    // Se llama igual que el botón de fijar de antes: repintarAgenda la marca al fijar o quitar,
+    // y pone la cuenta de notas y compromisos pendientes (como una notificación).
+    const cuenta = el("span", { class: "ma-cuenta", "aria-hidden": "true", hidden: true });
+    boton.append(cuenta);
+    boton.repintar = () => {
+      boton.classList.toggle("fijada", estaFijado(a.cedula_limpia));
+      const n = cuentaPersona(a.cedula_limpia);
+      cuenta.hidden = !n;
+      cuenta.textContent = n > 9 ? "9+" : String(n);
+      boton.classList.toggle("con-cuenta", Boolean(n));
+      boton.setAttribute("aria-label", n ? `Más acciones: ${plural(n, "nota o compromiso", "notas o compromisos")}` : "Más acciones");
+    };
     boton.repintar();
     return boton;
   }
@@ -1677,10 +1688,16 @@
   function abrirMasAcciones(boton, a) {
     document.querySelectorAll(".menu-acciones").forEach((m) => m.remove());
     const fijada = estaFijado(a.cedula_limpia);
-    const item = (icono, texto, atajo, hacer) => el("button", { class: "menu-acciones-item", type: "button", role: "menuitem",
+    const item = (icono, texto, atajo, hacer, cuenta) => el("button", { class: "menu-acciones-item", type: "button", role: "menuitem",
       onclick: () => { menu.hidePopover(); hacer(); } },
-      el("span", { class: "ma-icono", "aria-hidden": "true", text: icono }), el("span", { text: texto }), atajo ? el("kbd", { text: atajo }) : null);
+      el("span", { class: "ma-icono", "aria-hidden": "true", text: icono }), el("span", { text: texto }),
+      cuenta ? el("span", { class: "ma-insignia", text: String(cuenta) }) : atajo ? el("kbd", { text: atajo }) : null);
+    const notas = notasDe(a.cedula_limpia).length;
+    const pendientes = compromisosDe(a.cedula_limpia).filter((c) => c.estado === "pendiente").length;
     const menu = el("div", { class: "menu-whatsapp menu-acciones", popover: "auto", role: "menu", "aria-label": "Más acciones" },
+      item("📝", "Notas y compromisos", "", () => abrirDialogoPersona(a, "notas"), notas + pendientes),
+      item("🕘", "Qué se hizo", "", () => abrirDialogoPersona(a, "historial")),
+      el("hr", { class: "ma-separador", role: "separator" }),
       item("📋", "Copiar cédula", "", () => copiar(a.cedula_limpia, "Cédula copiada, lista para pegar en Siasoft.")),
       item("🖨️", "Imprimir ficha", "", imprimirFicha),
       item(fijada ? "★" : "☆", fijada ? "Quitar de fijados" : "Fijar (tenerla a mano)", "F", () => alternarFijado(a.cedula_limpia, a.nombre)),
@@ -3197,6 +3214,10 @@
       { icono: "📊", titulo: "Resumen de la semana", detalle: "Tecla R · gestiones del equipo, promesas y lo recuperado", claves: "resumen semana semanal estadisticas equipo rendimiento", accion: () => mostrarResumen() },
       a ? { icono: "★", titulo: estaFijado(a.cedula_limpia) ? `Quitar a ${nombrePropio(a.nombre) || "la persona"} de los fijados` : `Fijar a ${nombrePropio(a.nombre) || "la persona"}`,
         detalle: "Tecla F · queda a mano debajo del buscador", claves: "fijar favorito estrella seguir", accion: () => alternarFijado(a.cedula_limpia, a.nombre) } : null,
+      a ? { icono: "📝", titulo: `Notas y compromisos de ${nombrePropio(a.nombre) || "la persona"}`, claves: "notas compromisos promesa anotar",
+        accion: () => abrirDialogoPersona(a, "notas") } : null,
+      a ? { icono: "🕘", titulo: `Qué se hizo con ${nombrePropio(a.nombre) || "la persona"}`, detalle: "Llamadas, WhatsApp y gestiones del equipo", claves: "historial gestiones llamadas que se hizo bitacora",
+        accion: () => abrirDialogoPersona(a, "historial") } : null,
       a ? { icono: "🔗", titulo: `Copiar el enlace a la ficha de ${nombrePropio(a.nombre) || "la persona"}`, claves: "enlace compartir link url",
         accion: () => copiar(enlacePersona(a.cedula_limpia), "Enlace copiado: quien lo abra entra con su cuenta y llega a esta ficha.") } : null,
       a ? { icono: "🤝", titulo: `Iniciar interacción con ${nombrePropio(a.nombre) || "la persona"}`, detalle: "Tecla I · la app de Corpentunida, con la cédula copiada",
@@ -5236,6 +5257,87 @@
     caja.repintar();
     recargar();
     return caja;
+  }
+
+  // ---- notas e historial de la persona: la línea de aviso y la ventana
+  // Pendientes de leer: notas y compromisos sin resolver (la cuenta de «⋯»).
+  const cuentaPersona = (cedula) => notasDe(cedula).length + compromisosDe(cedula).filter((c) => c.estado === "pendiente").length;
+
+  // Una línea en la ficha, solo si hay algo que saber: la promesa más urgente, la última nota
+  // y si alguien del equipo la gestionó hace poco. Un toque abre la ventana.
+  function avisosPersona(a) {
+    const caja = el("div", { class: "asociado-avisos", hidden: true });
+    caja.repintar = () => {
+      const partes = [];
+      const promesa = compromisosDe(a.cedula_limpia).find((c) => c.estado === "pendiente");
+      if (promesa) {
+        const e = estadoCompromiso(promesa);
+        partes.push({ clase: "ap-" + e, icono: "🤝", pestana: "notas",
+          texto: `${promesa.monto ? pesos(promesa.monto) : "Un pago"} · ${cuandoCompromiso(promesa)}` });
+      }
+      const notas = notasDe(a.cedula_limpia);
+      if (notas.length) {
+        const t = notas[0].texto;
+        partes.push({ clase: "ap-nota", icono: "📝", pestana: "notas",
+          texto: (notas.length > 1 ? `${notas.length} notas · ` : "") + "«" + (t.length > 70 ? t.slice(0, 68).trim() + "…" : t) + "»" });
+      }
+      const g = (agenda.gestiones || []).filter((x) => x.cedula === a.cedula_limpia && x.autor !== agenda.yo)
+        .sort((x, y) => String(y.creado).localeCompare(String(x.creado)))[0];
+      if (g && Date.now() - new Date(g.creado).getTime() < MS_RECIENTE) {
+        const t = TIPOS_BITACORA[g.tipo] || { icono: "•", texto: "Gestión" };
+        partes.push({ clase: "ap-equipo", icono: t.icono, pestana: "historial",
+          texto: `${String(g.autor_nombre || g.autor).split(/\s+/)[0]}: ${t.texto.toLowerCase()}${g.resultado ? " · " + (RESULTADOS_BITACORA[g.resultado] || g.resultado) : ""} ${haceCuanto(g.creado)}` });
+      }
+      caja.hidden = !partes.length;
+      caja.replaceChildren(...partes.map((p) => el("button", { class: "ap-item " + p.clase, type: "button", title: "Ver en la ventana de notas",
+        onclick: () => abrirDialogoPersona(a, p.pestana) },
+      el("span", { class: "ap-icono", "aria-hidden": "true", text: p.icono }), el("span", { class: "ap-texto", text: p.texto }))));
+    };
+    caja.repintar();
+    return caja;
+  }
+
+  const dialogoPersona = el("dialog", { class: "dialogo-axio dialogo-persona", "aria-labelledby": "persona-titulo" });
+  document.body.append(dialogoPersona);
+  dialogoPersona.addEventListener("click", (ev) => { if (ev.target === dialogoPersona || ev.target.closest("[data-cerrar]")) dialogoPersona.close(); });
+  dialogoPersona.addEventListener("close", () => { personaDialogo = null; bloquesDialogo = null; dialogoPersona.replaceChildren(); });
+  let personaDialogo = null;
+  let pestanaDialogo = "notas";
+  let bloquesDialogo = null;   // { notas, historial }: se crean una vez por apertura (no se pierde lo escrito)
+
+  function abrirDialogoPersona(a, pestana) {
+    if (personaDialogo !== a) bloquesDialogo = null;
+    personaDialogo = a;
+    pestanaDialogo = pestana || "notas";
+    pintarDialogoPersona();
+    if (!dialogoPersona.open) dialogoPersona.showModal();
+    if (pestanaDialogo === "notas") setTimeout(() => { const c = dialogoPersona.querySelector(".ag-campo-nota"); if (c) c.focus({ preventScroll: true }); }, 60);
+  }
+
+  function pintarDialogoPersona() {
+    const a = personaDialogo;
+    if (!a) return;
+    if (!bloquesDialogo) bloquesDialogo = { notas: bloqueAgenda(a), historial: bloqueHistorial(a) };
+    else { bloquesDialogo.notas.repintar(); bloquesDialogo.historial.repintar(); }
+    const pendientes = cuentaPersona(a.cedula_limpia);
+    const pestana = (valor, texto, n) => el("button", { type: "button", role: "tab", "aria-selected": String(pestanaDialogo === valor),
+      class: pestanaDialogo === valor ? "activo" : null, onclick: () => { pestanaDialogo = valor; pintarDialogoPersona(); } },
+    texto, n ? el("span", { class: "ma-insignia", text: String(n) }) : null);
+    const nombre = nombrePropio(a.nombre) || "la persona";
+    if (!dialogoPersona.firstChild) {
+      dialogoPersona.append(
+        el("div", { class: "dialogo-axio-cabecera" },
+          el("div", null, el("h2", { id: "persona-titulo", text: nombre }),
+            el("span", { class: "dialogo-axio-sub", text: "CC " + formatoMiles.format(Number(a.cedula_limpia)) })),
+          el("button", { class: "boton boton-texto boton-cerrar", type: "button", "aria-label": "Cerrar", "data-cerrar": "", text: "✕" })),
+        el("div", { class: "dp-pestanas segmentado", role: "tablist", "aria-label": "Qué ver" }),
+        el("div", { class: "dialogo-axio-cuerpo dp-cuerpo" }));
+    }
+    dialogoPersona.querySelector(".dp-pestanas").replaceChildren(
+      pestana("notas", "📝 Notas y compromisos", pendientes), pestana("historial", "🕘 Qué se hizo", 0));
+    const cuerpo = dialogoPersona.querySelector(".dp-cuerpo");
+    const bloque = pestanaDialogo === "notas" ? bloquesDialogo.notas : bloquesDialogo.historial;
+    if (cuerpo.firstChild !== bloque) cuerpo.replaceChildren(bloque);
   }
 
   // ---- quién más está viendo a la persona

@@ -2067,9 +2067,9 @@ body.con-lista .contenido { padding-left: calc((296px + 36px) / var(--letra, 1))
   font-weight: 800; font-size: 14px; color: #fff; background: var(--rojo);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--rojo) 18%, transparent);
 }
-.aa-textos { display: grid; gap: 3px; min-width: 0; }
-.aa-textos > strong { font-size: 14px; color: var(--texto); }
-.aa-textos > span { font-size: 13px; color: var(--texto-2); }
+.ap-textos { display: grid; gap: 3px; min-width: 0; }
+.ap-textos > strong { font-size: 14px; color: var(--texto); }
+.ap-textos > span { font-size: 13px; color: var(--texto-2); }
 .aa-detalle { margin-top: 4px; font-size: 12px; color: var(--texto-3); }
 .aa-detalle summary { cursor: pointer; width: max-content; }
 .aa-detalle code { display: block; margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11.5px; color: var(--texto-2); }
@@ -2724,3 +2724,51 @@ html.ligero .detalle::backdrop, html.ligero .dialogo-axio::backdrop, html.ligero
   .pestanas-personas, .asociado-viendo, .hi-item, .rs-pila, .boton-voz.escuchando { animation: none; }
 }
 @media print { .pestanas-personas, .asociado-viendo, .asociado-historial { display: none; } }
+
+/* ---------- notas e historial: aviso en la ficha, cuenta en «⋯» y su ventana ---------- */
+.boton-mas-acciones .ma-cuenta {
+  position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
+  display: grid; place-items: center; font: 800 10.5px/1 var(--fuente); letter-spacing: 0; color: #1A1300;
+  background: linear-gradient(135deg, #FFD54A, #FCB400); box-shadow: 0 0 0 2px var(--fondo), 0 4px 12px -2px rgba(252, 180, 0, .7);
+  animation: cuenta-aparece .45s var(--resorte) both;
+}
+.boton-mas-acciones .ma-cuenta[hidden] { display: none; }
+@keyframes cuenta-aparece { from { transform: scale(0); } }
+/* Con cuenta, la estrella de «fijada» pasa a la otra esquina. */
+.boton-mas-acciones.con-cuenta.fijada::after { right: auto; left: -5px; }
+.ma-insignia {
+  margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center;
+  font-size: 11px; font-weight: 800; color: #1A1300; background: linear-gradient(135deg, #FFD54A, #FCB400);
+}
+.menu-acciones .ma-separador { margin: 4px 6px; border: 0; border-top: 1px solid var(--borde); }
+
+.asociado-avisos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.asociado-avisos[hidden] { display: none; }
+.ap-icono { font-size: 13px; line-height: 1; }
+/* La cuenta y la estrella salen por fuera del botón. */
+.boton.boton-mas-acciones { overflow: visible; }
+.ap-item {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 12px 5px 9px; border-radius: 99px; cursor: pointer;
+  font: inherit; font-size: 12.5px; color: var(--texto); background: var(--campo); border: 1px solid var(--borde);
+  transition: background .18s ease, border-color .18s ease, transform .18s var(--salida);
+  animation: aparecer .35s var(--salida) both;
+}
+.ap-item:nth-child(2) { animation-delay: 50ms; } .ap-item:nth-child(3) { animation-delay: 100ms; }
+.ap-item:hover { background: var(--campo-hover); transform: translateY(-1px); }
+.ap-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-vencida { border-color: rgba(255, 90, 95, .55); background: linear-gradient(90deg, rgba(255, 90, 95, .14), var(--campo)); }
+.ap-hoy { border-color: rgba(252, 180, 0, .6); background: linear-gradient(90deg, rgba(252, 180, 0, .16), var(--campo)); }
+.ap-proxima { border-color: rgba(47, 125, 246, .45); }
+.ap-nota { border-left: 3px solid var(--celeste); }
+.ap-equipo { border-color: rgba(252, 180, 0, .45); color: var(--dorado-texto); }
+
+.dialogo-persona { width: min(640px, calc(100vw - 28px)); max-height: min(720px, calc(100vh - 40px)); }
+.dp-pestanas { grid-template-columns: 1fr 1fr; margin: 12px 22px 0; }
+.dp-pestanas button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; font-weight: 600; }
+.dp-pestanas button.activo { color: var(--texto); background: var(--vidrio-alto); box-shadow: var(--sombra-chica); }
+.dp-pestanas .ma-insignia { margin-left: 0; }
+.dp-cuerpo .asociado-agenda, .dp-cuerpo .asociado-historial { margin: 0; padding: 0; border: 0; background: none; }
+.dp-cuerpo .ag-cabecera .ag-titulo, .dp-cuerpo .hi-cabecera .hi-titulo { display: none; }
+.dp-cuerpo > * { animation: aparecer-suave .3s var(--salida) both; }
+@media print { .asociado-avisos { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ap-item, .dp-cuerpo > *, .boton-mas-acciones .ma-cuenta { animation: none; } }
