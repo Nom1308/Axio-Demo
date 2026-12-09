@@ -2964,6 +2964,7 @@
         el("button", { class: "boton boton-chico", type: "button", text: "🗓 Tu día", onclick: () => { abrirMenu(false); mostrarTuDia(); } }),
         el("button", { class: "boton boton-chico", type: "button", text: "🤝 Agenda", onclick: () => { abrirMenu(false); mostrarAgenda(); } }),
         el("button", { class: "boton boton-chico", type: "button", text: "⌨ Atajos", onclick: () => { abrirMenu(false); mostrarAtajos(); } }),
+        el("button", { class: "boton boton-chico", type: "button", text: "▶ Guía", onclick: () => { abrirMenu(false); abrirGuia(); } }),
         ES_ADMIN ? el("button", { class: "boton boton-chico", type: "button", text: "↻ Refrescar datos", disabled: Boolean(est.cargando),
           onclick: refrescar }) : null));
   }
@@ -3039,6 +3040,9 @@
       el("span", { text: hoy.charAt(0).toUpperCase() + hoy.slice(1) })));
   }
   pintarSaludo();
+  // Debajo del título de la portada: la guía con videos, a la vista para quien empieza.
+  portada.append(el("button", { class: "portada-guia", type: "button", onclick: () => abrirGuia() },
+    el("span", { class: "pg-play", "aria-hidden": "true" }), "Ver cómo se usa Axio", el("span", { class: "pg-tiempo", text: "· 7 videos cortos" })));
 
   // ------------------------------------------------------------------ sugerencias
   // Mientras se escribe un nombre o una cédula, debajo salen las personas que coinciden
@@ -3228,7 +3232,9 @@
       { icono: "A", titulo: "Letra más grande", claves: "tamaño zoom aumentar", accion: () => toast(`Tamaño de la letra: ${cambiarLetra(1)} %`) },
       { icono: "a", titulo: "Letra más pequeña", claves: "tamaño zoom reducir", accion: () => toast(`Tamaño de la letra: ${cambiarLetra(-1)} %`) },
       { icono: "◌", titulo: "Ocultar la pantalla", detalle: "Ctrl+Shift+H · la sesión sigue abierta", claves: "privacidad tapar esconder bloquear", accion: mostrarVelo },
-      { icono: "✦", titulo: "Recorrido de bienvenida", detalle: "Lo principal de Axio en cinco pasos", claves: "recorrido ayuda tutorial bienvenida guia", accion: () => setTimeout(abrirRecorrido, 60) },
+      { icono: "▶", titulo: "Guía de Axio con videos", detalle: "Cómo se hace cada cosa: buscar, llamar, notas, listas…", claves: "guia videos ayuda tutorial como se usa aprender",
+        accion: () => abrirGuia() },
+      { icono: "✦", titulo: "Recorrido de bienvenida", detalle: "Lo principal de Axio en seis pasos", claves: "recorrido ayuda tutorial bienvenida guia", accion: () => setTimeout(abrirRecorrido, 60) },
       preferencia(CLAVE_SIN_ENFOQUE)
         ? { icono: "◎", titulo: "Encender el modo enfoque", detalle: "Atenúa el tablero y la tabla mientras trabajas una ficha", claves: "enfoque concentracion atenuar", accion: () => { recordarPreferencia(CLAVE_SIN_ENFOQUE, false); toast("Modo enfoque encendido."); } }
         : { icono: "◎", titulo: "Apagar el modo enfoque", detalle: "Que el tablero y la tabla no se atenúen", claves: "enfoque concentracion atenuar", accion: () => { recordarPreferencia(CLAVE_SIN_ENFOQUE, true); ponerEnfoque(false); toast("Modo enfoque apagado."); } },
@@ -4034,6 +4040,8 @@
           [["Ctrl", "C"], "Copiar"], [["Ctrl", "V"], "Pegar"], [["Ctrl", "Z"], "Deshacer"], [["Ctrl", "F"], "Buscar en la hoja"],
           [["Enter"], "Escribir en la celda"], [["Alt", "↑ ↓"], "Cambiar de pestaña"], [["Ctrl", "rueda"], "Acercar o alejar"]]) : null),
       el("div", { class: "atajos-pie" },
+        el("button", { class: "boton boton-chico", type: "button", text: "▶ Guía con videos",
+          onclick: () => { dialogoAtajos.close(); setTimeout(() => abrirGuia(), 60); } }),
         el("button", { class: "boton boton-chico", type: "button", text: "✦ Ver el recorrido de bienvenida",
           onclick: () => { dialogoAtajos.close(); setTimeout(abrirRecorrido, 60); } })));
     if (!dialogoAtajos.open) dialogoAtajos.showModal();
@@ -4657,7 +4665,7 @@
   }, true);
 
   // ------------------------------------------------------------------ recorrido de bienvenida
-  // La primera vez, la lupa presenta la página en cinco pasos: un foco que se mueve de una
+  // La primera vez, la lupa presenta la página en seis pasos: un foco que se mueve de una
   // parte a otra y una tarjeta que cuenta para qué sirve. Se puede saltar, no vuelve a salir
   // sola, y se repite desde la paleta (Ctrl+K) o desde los atajos («?»). Lo único que se
   // guarda en el navegador es que ya se vio (sin datos de nadie), por eso va en un
@@ -4668,15 +4676,17 @@
   const marcarRecorridoVisto = () => { try { if (almacenFijo) almacenFijo.setItem(CLAVE_RECORRIDO, "1"); } catch (_) { /* sin almacenamiento */ } };
   const PASOS_RECORRIDO = [
     { sel: ".caja-busqueda", titulo: "Todo empieza aquí",
-      texto: "Escribe una cédula, un nombre, un recibo o un monto. Con una cédula ves la ficha de la persona: un resumen en una frase, sus créditos y sus pagos." },
-    { sel: "#recientes", titulo: "Tus búsquedas, a la mano",
-      texto: "Aquí quedan las últimas que hiciste. «Buscar varias cédulas» (tecla V) arma una lista de trabajo para ir de una en una y chulear las gestionadas." },
-    { sel: "#fuentes", titulo: "Siempre al día",
-      texto: "El punto verde dice que los Extractos siguen a la Matriz: se ponen al día solos cada 2 minutos y después de cada gestión. Desde aquí abres el tablero de cartera o todos los pagos." },
-    { sel: ".usuario", titulo: "Tu cuenta, a tu gusto",
-      texto: "Tema claro u oscuro, tamaño de la letra y las hojas conectadas. «Tu día» (tecla D) junta a quién buscaste hoy y qué hiciste." },
-    { sel: ".boton-velo", titulo: "Si alguien se acerca",
-      texto: "«Ocultar» tapa la pantalla sin cerrar la sesión (Ctrl+Shift+H). Para todo lo demás, Ctrl+K abre la paleta de comandos y «?» muestra los atajos." },
+      texto: "Escribe una cédula, un nombre, un recibo o un monto. Con una cédula ves la ficha de la persona: un resumen en una frase, sus créditos, sus pagos y los avisos del equipo. La tecla / te trae aquí desde cualquier parte." },
+    { sel: "#recientes", titulo: "Tus búsquedas y tus listas",
+      texto: "Aquí quedan las últimas que hiciste. «Buscar varias cédulas» (tecla V) arma una lista de trabajo para ir de una en una y marcar las gestionadas. Las personas que abras quedan como pestañas arriba de la ficha." },
+    { sel: "#fuentes", titulo: "Siempre al día con la Matriz",
+      texto: "El punto verde dice que los Extractos siguen a la Matriz: se ponen al día solos. «Tablero» muestra la cartera por estado, mes y distrito; «Ver todos los pagos», los Extractos completos con filtros." },
+    { sel: ".boton-agenda", titulo: "Las promesas de pago",
+      texto: "La agenda del equipo (tecla A): las promesas que vencen hoy, las vencidas y las próximas. El número dice cuántas tuyas necesitan atención. En cada ficha, «⋯» guarda las notas, los compromisos y «Qué se hizo»." },
+    { sel: ".usuario", titulo: "Tu cuenta y tu día",
+      texto: "Tema claro u oscuro, tamaño de la letra y las hojas conectadas. «Tu día» (tecla D) junta lo que hiciste hoy, y el resumen de la semana (tecla R) lo que hizo el equipo." },
+    { sel: ".boton-velo", titulo: "Atajos y privacidad",
+      texto: "«Ocultar» tapa la pantalla sin cerrar la sesión (Ctrl+Shift+H). Ctrl+K abre la paleta para hacer todo con el teclado y «?» muestra los atajos." },
   ];
   const dialogoRecorrido = el("dialog", { class: "recorrido", "aria-labelledby": "rc-titulo", "aria-describedby": "rc-texto" });
   document.body.append(dialogoRecorrido);
@@ -4703,9 +4713,12 @@
     const saltar = el("button", { class: "boton boton-texto boton-chico", type: "button", text: "Saltar", onclick: () => cerrar() });
     const atras = el("button", { class: "boton boton-chico", type: "button", text: "←", "aria-label": "Paso anterior", onclick: () => ir(i - 1) });
     const siguiente = el("button", { class: "boton boton-principal boton-chico", type: "button", onclick: () => (i < pasos.length - 1 ? ir(i + 1) : cerrar(true)) });
+    // Al final, la invitación a la guía con videos.
+    const verGuia = el("button", { class: "boton boton-chico rc-guia", type: "button", hidden: true, text: "▶ Ver cómo se hace cada cosa",
+      onclick: () => { cerrar(false); setTimeout(() => abrirGuia(), 300); } });
     const tarjeta = el("div", { class: "rc-tarjeta" },
       el("div", { class: "rc-cabecera" }, marca, paso),
-      titulo, texto,
+      titulo, texto, verGuia,
       el("div", { class: "rc-pie" }, puntos, el("span", { class: "rc-botones" }, saltar, atras, siguiente)));
     dialogoRecorrido.replaceChildren(foco, tarjeta);
 
@@ -4733,6 +4746,7 @@
       [...puntos.children].forEach((x, k) => x.classList.toggle("actual", k === i));
       atras.disabled = i === 0;
       siguiente.textContent = i === pasos.length - 1 ? "¡Empezar!" : "Siguiente →";
+      verGuia.hidden = i !== pasos.length - 1;
       tarjeta.classList.remove("rc-cambia");
       void tarjeta.offsetWidth;
       tarjeta.classList.add("rc-cambia");
@@ -4769,6 +4783,99 @@
     dialogoRecorrido.showModal();
     ir(0);
   }
+
+  // ------------------------------------------------------------------ guía con videos
+  // «Cómo se hace cada cosa»: un video corto por función (grabados de la página con datos
+  // inventados, en estatico/guia), su explicación, sus teclas y «Probar ahora». Se abre al
+  // final del recorrido, desde «?», el menú de la cuenta y la paleta (Ctrl+K).
+  const VERSION_GUIA = "1";
+  const RUTA_GUIA = (() => {
+    const icono = document.querySelector('link[rel="icon"]');
+    return (icono ? icono.href.replace(/icono\.svg.*$/, "") : "estatico/") + "guia/";
+  })();
+  const TEMAS_GUIA = [
+    { id: "buscar", icono: "⌕", titulo: "Buscar a una persona",
+      texto: "Escribe una cédula, un nombre, un recibo o un monto y pulsa Enter. Con una cédula aparece su ficha: un resumen en una frase, sus créditos, sus pagos por mes y su línea de tiempo.",
+      teclas: [[["/"], "ir al buscador"], [["Enter"], "buscar"]], probar: () => { campo.focus(); campo.select(); } },
+    { id: "detalle", icono: "▤", titulo: "Ver el detalle de un pago",
+      texto: "Toca cualquier fila de los resultados: se abre con todos sus campos, el estado del pago y quién lo gestiona. Con Esc se cierra y con J / K te mueves entre las filas.",
+      teclas: [[["J"], "fila siguiente"], [["K"], "fila anterior"], [["Esc"], "cerrar"]],
+      probar: () => { const tr = $("#resultados tbody tr[tabindex]"); if (tr) { tr.scrollIntoView({ block: "center" }); tr.focus(); } else campo.focus(); } },
+    { id: "llamada", icono: "📞", titulo: "Llamar y anotar el resultado",
+      texto: "«📞 Llamar» abre el modo llamada: celular, mora y último pago a la vista. Al colgar, el resultado en un toque. Si promete pagar, anotas valor y fecha y queda en la agenda del equipo.",
+      teclas: [[["L"], "modo llamada"], [["1", "2", "3", "4"], "el resultado"]],
+      probar: () => { const a = busqueda && busqueda.asociado; if (a) abrirLlamada(a); else { campo.focus(); toast("Busca primero una cédula y luego toca «📞 Llamar»."); } } },
+    { id: "notas", icono: "📝", titulo: "Notas, promesas e historial",
+      texto: "En «⋯» de la ficha están las notas y compromisos del equipo y «Qué se hizo» con la persona. La burbuja dorada avisa cuando hay algo, y en la ficha aparece una línea con lo importante.",
+      teclas: [[["A"], "agenda de compromisos"]],
+      probar: () => { const a = busqueda && busqueda.asociado; if (a) abrirDialogoPersona(a, "notas"); else mostrarAgenda(); } },
+    { id: "varias", icono: "☰", titulo: "Trabajar una lista de cédulas",
+      texto: "«Buscar varias cédulas»: pega una lista o sube un Excel, mira el estado de todas y gestiónalas de una en una con la lista al lado. J / K para moverte, X para marcar gestionada.",
+      teclas: [[["V"], "buscar varias"], [["J"], "siguiente"], [["X"], "gestionada"]], probar: () => abrirBuscarVarias() },
+    { id: "paleta", icono: "⌘", titulo: "Hacer todo con el teclado",
+      texto: "Ctrl+K abre la paleta de comandos: busca personas, abre la agenda o el resumen de la semana, cambia el tema… Escribe lo que quieres hacer y pulsa Enter.",
+      teclas: [[["Ctrl", "K"], "la paleta"], [["R"], "resumen de la semana"], [["?"], "todos los atajos"]], probar: () => abrirPaleta() },
+    { id: "tablero", icono: "▦", titulo: "Tablero de cartera",
+      texto: "Enciende «Tablero» para ver los pagos por estado, por mes y por distrito, y los créditos en mora. Tocar una barra abre la tabla de pagos ya filtrada.",
+      teclas: [], probar: () => abrirTablero().then(() => ventanaTablero.scrollIntoView({ behavior: "smooth", block: "start" })) },
+  ];
+  const dialogoGuia = el("dialog", { class: "dialogo-axio dialogo-guia", "aria-labelledby": "guia-titulo" });
+  document.body.append(dialogoGuia);
+  dialogoGuia.addEventListener("click", (ev) => { if (ev.target === dialogoGuia || ev.target.closest("[data-cerrar]")) dialogoGuia.close(); });
+  dialogoGuia.addEventListener("close", () => { const v = dialogoGuia.querySelector("video"); if (v) v.pause(); });
+  let temaGuia = 0;
+
+  function abrirGuia(id) {
+    const k = TEMAS_GUIA.findIndex((t) => t.id === id);
+    if (k >= 0) temaGuia = k;
+    pintarGuia(true);
+    if (!dialogoGuia.open) dialogoGuia.showModal();
+  }
+
+  function pintarGuia(armar) {
+    const t = TEMAS_GUIA[temaGuia];
+    const quieto = sinMovimiento();
+    if (armar || !dialogoGuia.firstChild) {
+      dialogoGuia.replaceChildren(
+        el("div", { class: "dialogo-axio-cabecera" },
+          el("div", null, el("h2", { id: "guia-titulo", text: "Guía de Axio" }),
+            el("span", { class: "dialogo-axio-sub", text: "Cómo se hace cada cosa, en videos cortos" })),
+          el("button", { class: "boton boton-texto boton-cerrar", type: "button", "aria-label": "Cerrar", "data-cerrar": "", text: "✕" })),
+        el("div", { class: "guia-cuerpo" },
+          el("nav", { class: "guia-temas", "aria-label": "Temas" }),
+          el("section", { class: "guia-tema", "aria-live": "polite" })));
+    }
+    dialogoGuia.querySelector(".guia-temas").replaceChildren(...TEMAS_GUIA.map((x, k) => el("button", {
+      type: "button", class: "guia-opcion" + (k === temaGuia ? " activa" : ""), "aria-current": k === temaGuia ? "true" : null,
+      onclick: () => { temaGuia = k; pintarGuia(); } },
+    el("span", { class: "guia-num", "aria-hidden": "true", text: String(k + 1) }), el("span", { text: x.titulo }))));
+    const video = el("video", { class: "guia-video", src: `${RUTA_GUIA}${t.id}.mp4?v=${VERSION_GUIA}`, poster: `${RUTA_GUIA}${t.id}.jpg?v=${VERSION_GUIA}`,
+      muted: true, loop: true, playsinline: true, preload: "auto", "aria-label": "Video: " + t.titulo, controls: quieto ? true : null, autoplay: quieto ? null : true });
+    video.muted = true;
+    const teclas = t.teclas.length ? el("ul", { class: "guia-teclas" }, ...t.teclas.map(([lista, que]) => el("li", null,
+      el("span", { class: "atajo-teclas" }, ...lista.flatMap((x, i) => [i ? el("span", { class: "atajo-mas", text: "+" }) : null, el("kbd", { text: x })]).filter(Boolean)),
+      el("span", { text: que })))) : null;
+    const ultimo = temaGuia === TEMAS_GUIA.length - 1;
+    dialogoGuia.querySelector(".guia-tema").replaceChildren(...[
+      el("div", { class: "guia-marco" }, video,
+        el("span", { class: "guia-paso", text: `${temaGuia + 1} de ${TEMAS_GUIA.length}` })),
+      el("h3", { class: "guia-titulo", text: t.titulo }),
+      el("p", { class: "guia-texto", text: t.texto }),
+      teclas,
+      el("div", { class: "guia-botones" },
+        el("button", { class: "boton boton-chico", type: "button", text: "▶ Probar ahora", onclick: () => { dialogoGuia.close(); setTimeout(t.probar, 80); } }),
+        el("button", { class: "boton boton-principal boton-chico", type: "button", text: ultimo ? "Listo" : "Siguiente →",
+          onclick: () => { if (ultimo) dialogoGuia.close(); else { temaGuia += 1; pintarGuia(); } } }))].filter(Boolean));
+    if (!quieto) video.play().catch(() => {});
+    // El siguiente video, de una vez (se ve sin esperar al pasar).
+    const sig = TEMAS_GUIA[temaGuia + 1];
+    if (sig) { const pre = document.createElement("link"); pre.rel = "prefetch"; pre.href = `${RUTA_GUIA}${sig.id}.mp4?v=${VERSION_GUIA}`; document.head.append(pre); }
+  }
+  dialogoGuia.addEventListener("keydown", (ev) => {
+    if (ev.target.closest && ev.target.closest("video")) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowRight") { ev.preventDefault(); temaGuia = Math.min(TEMAS_GUIA.length - 1, temaGuia + 1); pintarGuia(); }
+    else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") { ev.preventDefault(); temaGuia = Math.max(0, temaGuia - 1); pintarGuia(); }
+  });
 
   // La primera vez: cuando las hojas ya cargaron, sin ventanas abiertas y antes de la
   // primera búsqueda (si alguien ya está trabajando, no se le interrumpe).

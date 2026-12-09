@@ -86,6 +86,11 @@ def main():
                    "manifest.json", "icono-180.png", "icono-192.png", "icono-512.png",
                    "icono-maskable-512.png"]:
         shutil.copy2(ORIGEN / "web" / "estatico" / nombre, estatico / nombre)
+    # Los videos de la «Guía de Axio» (grabados con datos inventados).
+    guia = estatico / "guia"
+    if guia.exists():
+        shutil.rmtree(guia)
+    shutil.copytree(ORIGEN / "web" / "estatico" / "guia", guia)
 
     app_js = (ORIGEN / "web" / "estatico" / "app.js").read_text(encoding="utf-8")
     if app_js.count(LLAMADA_ORIGINAL) != 1:
@@ -96,7 +101,7 @@ def main():
     app_js = app_js.replace(LLAMADA_ORIGINAL, LLAMADA_DEMO).replace(ALMACEN_ORIGINAL, ALMACEN_DEMO)
     (estatico / "app.js").write_text(app_js, encoding="utf-8")
 
-    print(f"Copiados {len(copiados)} archivos de Python, estilos, ícono, portada.js, graficos.js y app.js desde {ORIGEN}")
+    print(f"Copiados {len(copiados)} archivos de Python, estilos, ícono, portada.js, graficos.js, app.js y los videos de la guía desde {ORIGEN}")
     subir_version()
 
 
